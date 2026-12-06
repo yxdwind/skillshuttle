@@ -312,7 +312,7 @@ skillshuttle/
 - [manage-my-skills](https://github.com/hchcx/manage-my-skills) — 跨平台 Skills 管理工具，支持 20+ 国际产品
 - [awesome-agent-skills](https://github.com/libukai/awesome-agent-skills) — Agent Skills 终极指南
 - [skills CLI](https://www.npmjs.com/package/skills) — npm 上的 agent skills 包管理器
-- [skill-creator](https://github.com/yxdwind/skillshuttle) — Skill 编写规范参考
+- [skill-creator](https://github.com/anthropics/skills/tree/main/skills/skill-creator) — Anthropic 官方的 Skill 编写规范参考
 
 ## 贡献者
 

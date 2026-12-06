@@ -312,7 +312,7 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) — the project uses Conventional
 - [manage-my-skills](https://github.com/hchcx/manage-my-skills) — a cross-platform skills manager for 20+ international products
 - [awesome-agent-skills](https://github.com/libukai/awesome-agent-skills) — the ultimate guide to Agent Skills
 - [skills CLI](https://www.npmjs.com/package/skills) — the agent skills package manager on npm
-- [skill-creator](https://github.com/yxdwind/skillshuttle) — skill authoring reference
+- [skill-creator](https://github.com/anthropics/skills/tree/main/skills/skill-creator) — Anthropic's official skill authoring reference
 
 ## Contributors
 
