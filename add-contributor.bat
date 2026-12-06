@@ -5,7 +5,7 @@ REM  将 GLM (zai-org) 添加为 GitHub Contributors
 REM  在 Windows CMD 中运行此脚本
 REM ============================================================
 
-cd /d D:\pythonproject\agent-skill-manager
+cd /d D:\pythonproject\skillshuttle
 
 echo [1/6] 清理 git 锁文件...
 if exist .git\HEAD.lock del /f .git\HEAD.lock
@@ -20,7 +20,7 @@ with open('README.md', 'r', encoding='utf-8') as f:
     content = f.read()
 if chr(36129)+chr(29486)+chr(32773) not in content:
     section = '## ' + chr(36129)+chr(29486)+chr(32773) + chr(10) + chr(10) + chr(24863)+chr(35874)+chr(20197)+chr(19979)+chr(36129)+chr(29486)+chr(32773)+chr(21442)+chr(19982)+chr(26412)+chr(39033)+chr(30446)+chr(24320)+chr(21457)+chr(65306) + chr(10) + chr(10) + '- [**@yxdwind**](https://github.com/yxdwind) — ' + chr(39033)+chr(30446)+chr(21019)+chr(24314)+chr(32773)+chr(19982)+chr(20027)+chr(35201)+chr(32500)+chr(25252)+chr(32773) + chr(10) + '- [**@GLM**](https://github.com/zai-org) — AI ' + chr(21327)+chr(20316)+chr(24320)+chr(21457)+chr(65288)+chr(26234)+chr(35889)+' GLM'+chr(65289) + chr(10) + chr(10)
-    content = content.replace('## ' + chr(35768)+chr(21487)+chr(35777), section + '## ' + chr(35768)+chr(21487)+chr(35744))
+    content = content.replace('## ' + chr(35768)+chr(21487)+chr(35777), section + '## ' + chr(35768)+chr(21487)+chr(35777))
     with open('README.md', 'w', encoding='utf-8') as f:
         f.write(content)
     print('README.md updated: Contributors section added')

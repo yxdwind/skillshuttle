@@ -7,7 +7,7 @@ import os
 import subprocess
 import sys
 
-REPO_DIR = r"D:\pythonproject\agent-skill-manager"
+REPO_DIR = r"D:\pythonproject\skillshuttle"
 
 os.chdir(REPO_DIR)
 
