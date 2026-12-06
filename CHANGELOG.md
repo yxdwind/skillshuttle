@@ -11,6 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## v1.1.1 (2026-12-06)
+
+### Fix
+
+- **docs**: point the Products badge at the real heading anchor
+- **docs**: name the real sources file and the upgrade package in both READMEs
+
+### Docs
+
+- **readme**: point the skill-creator reference at anthropics/skills
+- fix the promotion PyPI link and track downloads across both package names
+- **readme**: restructure both READMEs around a quick start and a command reference
+- add the watch and uninstall guides
+- **contributors**: rename the GLM contributor from GLM-5.2 to GLM
+- **metrics**: record the v1.1.0 release row and the recheck
+
 ## v1.1.0 (2026-12-05)
 
 ### Feat
