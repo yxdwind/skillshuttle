@@ -14,7 +14,7 @@
 [![License](https://img.shields.io/badge/License-MIT-22c55e?logo=opensourceinitiative&logoColor=white)](LICENSE)
 [![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-532-22c55e)](tests/)
 [![skills.sh](https://skills.sh/b/yxdwind/skillshuttle)](https://skills.sh/yxdwind/skillshuttle)
-[![Products](https://img.shields.io/badge/Products-14%20supported-8b5cf6)](#支持的产品)
+[![Products](https://img.shields.io/badge/Products-14%20supported-8b5cf6)](#支持的产品14-个)
 
 **一次开发，14 端同步** — 跨平台统一管理国内 AI Agent 产品的 Skill 安装与同步
 
