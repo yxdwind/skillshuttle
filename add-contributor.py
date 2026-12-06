@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-将 GLM-5.2 (zai-org) 添加为 GitHub Contributors
+将 GLM (zai-org) 添加为 GitHub Contributors
 在 Windows 上运行: python add-contributor.py
 """
 import os
@@ -47,7 +47,7 @@ else:
 感谢以下贡献者参与本项目开发：
 
 - [**@yxdwind**](https://github.com/yxdwind) — 项目创建者与主要维护者
-- [**@GLM-5.2**](https://github.com/zai-org) — AI 协作开发（智谱 GLM-5.2）
+- [**@GLM**](https://github.com/zai-org) — AI 协作开发（智谱 GLM）
 
 """
     content = content.replace("## 许可证", section + "## 许可证")
@@ -58,9 +58,9 @@ else:
 print("[4/6] 暂存修改...")
 run("git add README.md")
 
-print("[5/6] 创建以 GLM-5.2 为 author 的提交...")
+print("[5/6] 创建以 GLM 为 author 的提交...")
 env = os.environ.copy()
-env["GIT_COMMITTER_NAME"] = "GLM-5.2"
+env["GIT_COMMITTER_NAME"] = "GLM"
 env["GIT_COMMITTER_EMAIL"] = "223098841+zai-org@users.noreply.github.com"
 
 # 写 commit message 到临时文件，避免 shell 转义问题
@@ -68,7 +68,7 @@ msg_file = os.path.join(REPO_DIR, ".git", "COMMIT_MSG_TMP")
 with open(msg_file, "w", encoding="utf-8") as f:
     f.write("docs: add Contributors section to README\n\nCo-Authored-By: yxdwind <yxdwind@126.com>\n")
 
-author_str = "GLM-5.2 <223098841+zai-org@users.noreply.github.com>"
+author_str = "GLM <223098841+zai-org@users.noreply.github.com>"
 run(f'git commit --author="{author_str}" -F "{msg_file}"', env=env)
 os.remove(msg_file)
 

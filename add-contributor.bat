@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 REM ============================================================
-REM  将 GLM-5.2 (zai-org) 添加为 GitHub Contributors
+REM  将 GLM (zai-org) 添加为 GitHub Contributors
 REM  在 Windows CMD 中运行此脚本
 REM ============================================================
 
@@ -19,7 +19,7 @@ python -c "
 with open('README.md', 'r', encoding='utf-8') as f:
     content = f.read()
 if chr(36129)+chr(29486)+chr(32773) not in content:
-    section = '## ' + chr(36129)+chr(29486)+chr(32773) + chr(10) + chr(10) + chr(24863)+chr(35874)+chr(20197)+chr(19979)+chr(36129)+chr(29486)+chr(32773)+chr(21442)+chr(19982)+chr(26412)+chr(39033)+chr(30446)+chr(24320)+chr(21457)+chr(65306) + chr(10) + chr(10) + '- [**@yxdwind**](https://github.com/yxdwind) — ' + chr(39033)+chr(30446)+chr(21019)+chr(24314)+chr(32773)+chr(19982)+chr(20027)+chr(35201)+chr(32500)+chr(25252)+chr(32773) + chr(10) + '- [**@GLM-5.2**](https://github.com/zai-org) — AI ' + chr(21327)+chr(20316)+chr(24320)+chr(21457)+chr(65288)+chr(26234)+chr(35889)+' GLM-5.2'+chr(65289) + chr(10) + chr(10)
+    section = '## ' + chr(36129)+chr(29486)+chr(32773) + chr(10) + chr(10) + chr(24863)+chr(35874)+chr(20197)+chr(19979)+chr(36129)+chr(29486)+chr(32773)+chr(21442)+chr(19982)+chr(26412)+chr(39033)+chr(30446)+chr(24320)+chr(21457)+chr(65306) + chr(10) + chr(10) + '- [**@yxdwind**](https://github.com/yxdwind) — ' + chr(39033)+chr(30446)+chr(21019)+chr(24314)+chr(32773)+chr(19982)+chr(20027)+chr(35201)+chr(32500)+chr(25252)+chr(32773) + chr(10) + '- [**@GLM**](https://github.com/zai-org) — AI ' + chr(21327)+chr(20316)+chr(24320)+chr(21457)+chr(65288)+chr(26234)+chr(35889)+' GLM'+chr(65289) + chr(10) + chr(10)
     content = content.replace('## ' + chr(35768)+chr(21487)+chr(35777), section + '## ' + chr(35768)+chr(21487)+chr(35744))
     with open('README.md', 'w', encoding='utf-8') as f:
         f.write(content)
@@ -31,10 +31,10 @@ else:
 echo [4/6] 暂存修改...
 git add README.md
 
-echo [5/6] 创建以 GLM-5.2 为 author 的提交...
-set GIT_COMMITTER_NAME=GLM-5.2
+echo [5/6] 创建以 GLM 为 author 的提交...
+set GIT_COMMITTER_NAME=GLM
 set GIT_COMMITTER_EMAIL=223098841+zai-org@users.noreply.github.com
-git commit --author="GLM-5.2 <223098841+zai-org@users.noreply.github.com>" -m "docs: add Contributors section to README
+git commit --author="GLM <223098841+zai-org@users.noreply.github.com>" -m "docs: add Contributors section to README
 
 Co-Authored-By: yxdwind <yxdwind@126.com>"
 

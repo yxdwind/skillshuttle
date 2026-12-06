@@ -529,7 +529,7 @@ pytest tests/ -v
 
 感谢以下贡献者参与本项目开发：
 
-- [**@GLM-5.2**](https://github.com/zai-org) — AI 协作开发（智谱 GLM-5.2）
+- [**@GLM**](https://github.com/zai-org) — AI 协作开发（智谱 GLM）
 
 ## 安全与隐私
 

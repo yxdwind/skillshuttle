@@ -542,7 +542,7 @@ Commits (via commitizen) and requires `ruff check src tests` + `mypy src` +
 
 Thanks to the following contributor:
 
-- [**@GLM-5.2**](https://github.com/zai-org) — AI co-developer (Zhipu GLM-5.2)
+- [**@GLM**](https://github.com/zai-org) — AI co-developer (Zhipu GLM)
 
 ## Security & Privacy
 
