@@ -12,7 +12,7 @@
 | `pip install askill` | **`pip install skillshuttle`**（v1.0.0 起包名统一为 skillshuttle，曾用 cn-skill-sync） |
 | 76 个测试 | **532 个测试**（三平台矩阵 CI） |
 | `docs/demo.svg` 截图 | **`docs/demo.gif`** 动图（另有 social-preview.png 封面） |
-| PyPI 版即将上线 | 已上线：https://pypi.org/project/cn-skill-sync/（v0.19.0） |
+| PyPI 版即将上线 | 已上线：https://pypi.org/project/skillshuttle/（v1.1.0；v0.31.0 及更早的 0.x 版本在旧包 cn-skill-sync 名下，已冻结） |
 | 33 个 skill | 本机中央仓库已达 25+ 个公开管理（数字随时间变化，发文前实查） |
 
 ## 文件清单

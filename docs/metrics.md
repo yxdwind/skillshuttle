@@ -27,9 +27,14 @@ curl -s https://api.github.com/repos/yxdwind/skillshuttle \
   | python -c "import json,sys; d=json.load(sys.stdin); print(d['stargazers_count'], d['forks_count'], d['open_issues_count'])"
 
 # PyPI 下载量（recent 含镜像，overall 可取 without_mirrors）
-curl -s https://pypistats.org/api/packages/cn-skill-sync/recent
-curl -s https://pypistats.org/api/packages/cn-skill-sync/overall \
-  | python -c "import json,sys; d=json.load(sys.stdin)['data']; print(sum(r['downloads'] for r in d if r['category']=='without_mirrors'))"
+# 包名分两段：cn-skill-sync = 0.x（2026-12-05 起冻结），skillshuttle = 1.0.0 起；总量 = 两段相加
+# pypistats 对新包有索引延迟（2026-12-06 查 skillshuttle 仍 404），404 时稍后重试
+for pkg in cn-skill-sync skillshuttle; do
+  echo "== $pkg =="
+  curl -s https://pypistats.org/api/packages/$pkg/recent; echo
+  curl -s https://pypistats.org/api/packages/$pkg/overall \
+    | python -c "import json,sys; d=json.load(sys.stdin).get('data',[]); print(sum(r['downloads'] for r in d if r['category']=='without_mirrors'))"
+done
 
 # 项目自身
 pytest -q
