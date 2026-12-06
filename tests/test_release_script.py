@@ -187,6 +187,15 @@ def test_count_tests_rejects_output_without_a_summary():
 def _fake_repo(tmp_path, monkeypatch):
     """A miniature repo with every file the rewrites touch."""
     (tmp_path / "docs" / "promotion").mkdir(parents=True)
+    (tmp_path / "docs" / "vibe-work-submission.md").write_text(
+        "| 作品名 | Skillshuttle — 15 个国产 AI Agent 的技能同步与安全评测工具 |\n"
+        "| 一句话简介（短） | 一条命令，管住 11 个国产 AI Agent 的 skill：中央仓库 + symlink 分发 |\n"
+        "| 一句话简介（长） | 等 11 个国产 AI Agent 的 skill 目录统一管理，与智谱 GLM-5.2 结对开发 |\n"
+        "| AI 工具声明 | 智谱 GLM-5.2（Z.ai）结对开发 |\n"
+        "| 当前版本 | v0.7.0 |\n"
+        "- [x] Release v0.7.0（含完整更新说明）\n"
+        "- [x] 76 个测试，`pytest tests` 可复现\n",
+        encoding="utf-8")
     (tmp_path / "README.md").write_text(
         "![Tests](https://img.shields.io/badge/Tests-362%20passed)](tests/)\n"
         "![Products](https://img.shields.io/badge/Products-15%20supported-8b5cf6)\n"
@@ -219,6 +228,7 @@ def _fake_repo(tmp_path, monkeypatch):
     (tmp_path / "pyproject.toml").write_text(
         '[project]\n'
         'name = "skillshuttle"\n'
+        'version = "1.1.0"\n'
         'description = "Skillshuttle - cross-platform skill manager for 15 '
         'domestic AI agent products"\n',
         encoding="utf-8")
@@ -289,6 +299,34 @@ def test_sync_numbers_rewrites_the_product_count_outside_the_readme(tmp_path, mo
     assert "for 14 domestic Chinese AI agent products" in skill
     assert "for 14 domestic Chinese AI agent products" in pkg
     assert "for 14 domestic AI agent products" in pyproject
+
+
+def test_sync_numbers_rewrites_the_vibe_work_submission(tmp_path, monkeypatch):
+    """The submission sheet is a public claim too: version, products, tests.
+
+    Its historical GLM-5.2 credit and the unfilled article link are not
+    numbers and must survive the rewrite untouched.
+    """
+    _fake_repo(tmp_path, monkeypatch)
+    rel.sync_numbers(FACTS)
+    text = (tmp_path / "docs" / "vibe-work-submission.md").read_text(encoding="utf-8")
+    assert "| 当前版本 | v1.1.0 |" in text
+    assert "Release v1.1.0（含完整更新说明）" in text
+    assert text.count("14 个国产 AI Agent 的 skill") == 2
+    assert "11 个国产 AI Agent" not in text
+    assert "423 个测试，" in text
+    assert "76 个测试" not in text
+    assert "GLM-5.2" in text
+    assert "https://juejin.cn/post/" not in text  # fixture has no article link
+
+
+def test_audit_numbers_flags_the_vibe_work_drift(tmp_path, monkeypatch):
+    """--check must catch a submission sheet left behind by a release."""
+    _fake_repo(tmp_path, monkeypatch)
+    drifts = rel.audit_numbers(FACTS)
+    assert any("vibe-work-submission.md" in drift for drift in drifts)
+    rel.sync_numbers(FACTS)
+    assert rel.audit_numbers(FACTS) == []
 
 
 def test_sync_numbers_keeps_the_before_column_of_the_comparison_table(tmp_path, monkeypatch):

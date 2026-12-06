@@ -63,6 +63,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -96,7 +97,7 @@ class Facts:
     commands: int = 0
     products: int = 0
 
-    def as_dict(self) -> dict[str, int]:
+    def as_dict(self) -> dict[str, int | str]:
         return {
             "tests": self.tests,
             "test_files": self.test_files,
@@ -118,12 +119,12 @@ def write_text(path: Path, text: str) -> None:
 
 
 def replace_exact(text: str, pattern: str, template: str, label: str,
-                  values: dict[str, int]) -> tuple[str, list[tuple[str, str]]]:
+                  values: Mapping[str, int | str]) -> tuple[str, list[tuple[str, str]]]:
     """Rewrite every match of ``pattern`` with ``template``.
 
     Returns ``(new_text, changes)`` where ``changes`` pairs the old and the
     new text of every match. ``template`` may use ``{tests}``,
-    ``{test_files}``, ``{commands}`` and ``{products}``.
+    ``{test_files}``, ``{commands}``, ``{products}`` and ``{version}``.
     """
     changes: list[tuple[str, str]] = []
 
@@ -335,6 +336,18 @@ REWRITES: list[Rewrite] = [
             "**{products} 个产品**", "promotion README (products)"),
     Rewrite("docs/promotion/README.md", r"\*\*\d+ 个测试\*\*",
             "**{tests} 个测试**", "promotion README (tests)"),
+    # The vibe-work submission sheet was left at the v0.7.0 / 76-test /
+    # 11-agent numbers while the tool shipped 1.1.0 / 532 tests / 14 products.
+    # It is a public submission, so its claims join the same gate. The
+    # article link and the historical GLM-5.2 credit stay untouched.
+    Rewrite("docs/vibe-work-submission.md", r"\| 当前版本 \| v\d+\.\d+\.\d+ \|",
+            "| 当前版本 | v{version} |", "vibe-work submission (current version)"),
+    Rewrite("docs/vibe-work-submission.md", r"Release v\d+\.\d+\.\d+（含完整更新说明）",
+            "Release v{version}（含完整更新说明）", "vibe-work submission (release)"),
+    Rewrite("docs/vibe-work-submission.md", r"\d+ 个国产 AI Agent 的 skill",
+            "{products} 个国产 AI Agent 的 skill", "vibe-work submission (products)"),
+    Rewrite("docs/vibe-work-submission.md", r"\d+ 个测试，",
+            "{tests} 个测试，", "vibe-work submission (tests)"),
 ]
 
 
@@ -348,6 +361,9 @@ def sync_numbers(facts: Facts, *, dry_run: bool = False) -> tuple[list[str], lis
     would leave a stale number behind.
     """
     values = facts.as_dict()
+    # Read the version live: during a release sync_numbers runs *after* the
+    # bump, so facts collected earlier would still carry the old version.
+    values["version"] = current_version()
     changed: list[str] = []
     missing: list[str] = []
     by_file: dict[str, list[Rewrite]] = {}
@@ -932,6 +948,7 @@ def audit_numbers(facts: Facts) -> list[str]:
     as a pattern does not cover its whole line.
     """
     values = facts.as_dict()
+    values["version"] = current_version()
     drifts: list[str] = []
     for rewrite in REWRITES:
         path = REPO / rewrite.path
