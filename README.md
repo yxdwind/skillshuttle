@@ -340,7 +340,7 @@ skillshuttle/
 
 ### skillshuttle update — 来源追踪与一键升级
 
-通过 GitHub URL 安装的 skill 会自动记录来源（仓库/路径/分支/commit）到 `~/.agents/skills/.skillshuttle-sources.json`：
+通过 GitHub URL 安装的 skill 会自动记录来源（仓库/路径/分支/commit）到 `~/.agents/skills/.askill-sources.json`：
 
 ```bash
 skillshuttle update --check      # 列出哪些 skill 远端有新版本
@@ -352,7 +352,7 @@ skillshuttle update my-skill     # 只更新指定 skill
 
 ### skillshuttle upgrade — 工具自升级（v0.29.0）
 
-`skillshuttle upgrade` 升级 skillshuttle 本体：先对比 PyPI 最新版本（stdlib urllib，零依赖），再由 pip 在同一解释器里完成文件替换（`python -m pip install --upgrade cn-skill-sync`）——工具从不替换自己的文件。
+`skillshuttle upgrade` 升级 skillshuttle 本体：先对比 PyPI 最新版本（stdlib urllib，零依赖），再由 pip 在同一解释器里完成文件替换（`python -m pip install --upgrade skillshuttle`）——工具从不替换自己的文件。
 
 ```bash
 skillshuttle upgrade --check    # 只对比不升级（网络只读）

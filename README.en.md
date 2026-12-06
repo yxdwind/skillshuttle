@@ -353,7 +353,7 @@ skillshuttle/
 
 ### skillshuttle update — origin tracking and one-command upgrades
 
-Skills installed from a GitHub URL record their origin (repo / path / branch / commit) in `~/.agents/skills/.skillshuttle-sources.json`:
+Skills installed from a GitHub URL record their origin (repo / path / branch / commit) in `~/.agents/skills/.askill-sources.json`:
 
 ```bash
 skillshuttle update --check      # list skills with a newer version upstream
@@ -365,7 +365,7 @@ Note the distinction: `update` upgrades **skills**; `skillshuttle upgrade` (v0.2
 
 ### skillshuttle upgrade — self-upgrade (v0.29.0)
 
-`skillshuttle upgrade` upgrades the skillshuttle CLI itself: compare against PyPI (stdlib urllib, zero dependencies), then let pip do the file replacement in the same interpreter (`python -m pip install --upgrade cn-skill-sync`) - the tool never replaces its own files.
+`skillshuttle upgrade` upgrades the skillshuttle CLI itself: compare against PyPI (stdlib urllib, zero dependencies), then let pip do the file replacement in the same interpreter (`python -m pip install --upgrade skillshuttle`) - the tool never replaces its own files.
 
 ```bash
 skillshuttle upgrade --check    # compare only (read-only network call)
