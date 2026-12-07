@@ -235,6 +235,30 @@ def _print_status(skill_name=None, *, quiet=False, json_mode=False):
                 print_onboarding()
         return
 
+    # 2026-12-07 (UX): surface conflicts up front instead of burying them in
+    # per-skill blocks. A differing real dir now reports status "conflict"
+    # (the same thing sync skips), so status no longer hides it as "ok
+    # copy". Printed even in quiet mode: conflict output is essential,
+    # matching the -q contract documented on doctor.
+    if not json_mode:
+        conflicts = [r for r in results if r.get("status") == "conflict"]
+        if conflicts:
+            print(
+                f"\n  \u26a0\ufe0f  {len(conflicts)} conflict(s): real directories differ "
+                "from the central repo (sync skips them)"
+            )
+            for r in conflicts[:8]:
+                print(f"      {r['product_short']}/{r['skill_name']}")
+            if len(conflicts) > 8:
+                print(
+                    f"      ... and {len(conflicts) - 8} more "
+                    "(skillshuttle status --json | skillshuttle drift)"
+                )
+            print(
+                "      fix: skillshuttle drift  \u00b7  skillshuttle adopt <product>  \u00b7  "
+                "skillshuttle sync <skill> --force (old copy is backed up)"
+            )
+
     # Group results by skill (skill -> {product_short: (status, method)})
     verdict_icon = {"safe": "OK", "caution": "CAUTION", "risky": "RISKY", "dangerous": "DANGEROUS"}
     by_skill: dict[str, dict[str, tuple]] = {}

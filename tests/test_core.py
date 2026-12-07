@@ -231,8 +231,11 @@ class TestExtraDirsSync:
 
         extra_dir = tmp_path / "extra-skills"
         extra_dir.mkdir()
-        # Simulate a pre-existing junction/copy in the extra dir
+        # Simulate a pre-existing junction/copy in the extra dir. 2026-12-07:
+        # a real copy only counts as "ok" when its content matches central;
+        # a differing real dir is a conflict (see the test below).
         (extra_dir / "my-skill").mkdir()
+        (extra_dir / "my-skill" / "SKILL.md").write_text("---\nname: my-skill\n---\n")
 
         product = {
             "name": "TestProduct",
@@ -322,6 +325,131 @@ class TestExtraDirsSync:
         # <path>'.
         assert "extra-skills" in out.split("extra SKIP")[1].split("\n")[0]
 
+
+
+class TestSyncUxSafety:
+    """2026-12-07 UX hardening: --force auto-backup, the end-of-run summary,
+    and conflict rows in get_status (previously hidden as "ok copy")."""
+
+    def _fixture(self, tmp_path):
+        central = tmp_path / "central"
+        skill = central / "my-skill"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text(
+            "---\nname: my-skill\n---\ncentral", encoding="utf-8")
+        prod = tmp_path / "prod"
+        user_dir = prod / "my-skill"
+        user_dir.mkdir(parents=True)
+        (user_dir / "SKILL.md").write_text("local-only edit", encoding="utf-8")
+        product = {
+            "name": "TestProduct",
+            "short": "testprod",
+            "macos_path": prod,
+            "windows_path": prod,
+            "linux_path": prod,
+            "sync_method": "symlink",
+        }
+        return central, prod, user_dir, product
+
+    def _patches(self, central, product, prod):
+        from contextlib import contextmanager
+
+        @contextmanager
+        def _ctx():
+            with patch("agent_skill_manager.services.sync.CENTRAL_DIR", central), \
+                 patch("agent_skill_manager.services.sync.PRODUCTS", [product]), \
+                 patch("agent_skill_manager.services.sync.get_product_path",
+                       return_value=prod):
+                yield
+        return _ctx()
+
+    def test_sync_force_backs_up_differing_real_dir(self, tmp_path, capsys):
+        """sync --force copies the differing real dir into
+        <central>/.backups/<timestamp>/<skill>/ before replacing it, and
+        the run ends with a summary naming the backup."""
+        from agent_skill_manager.services import sync as core
+        from agent_skill_manager.utils.filesystem import is_symlink_or_junction
+
+        central, prod, user_dir, product = self._fixture(tmp_path)
+        with self._patches(central, product, prod):
+            results = core.sync_skill("my-skill", verbose=True, force=True)
+
+        assert results["my-skill"][0][1] is True
+        assert is_symlink_or_junction(prod / "my-skill")
+        out = capsys.readouterr().out
+        assert "Summary:" in out
+        assert "1 linked" in out
+        assert "0 conflict(s)" in out
+        assert "Backups:" in out
+        backup_roots = list((central / ".backups").iterdir())
+        assert len(backup_roots) == 1
+        saved = backup_roots[0] / "my-skill"
+        assert (saved / "SKILL.md").read_text(encoding="utf-8") == "local-only edit"
+
+    def test_sync_without_force_counts_conflicts_in_summary(self, tmp_path, capsys):
+        """Without --force the differing dir is skipped, counted in the
+        summary, and pointed at drift/--force."""
+        from agent_skill_manager.services import sync as core
+
+        central, prod, user_dir, product = self._fixture(tmp_path)
+        with self._patches(central, product, prod):
+            results = core.sync_skill("my-skill", verbose=True)
+
+        assert results["my-skill"][0][2] == "conflict"
+        assert (user_dir / "SKILL.md").exists()          # untouched
+        out = capsys.readouterr().out
+        assert "SKIP conflict" in out
+        assert "1 conflict(s)" in out
+        assert "skillshuttle drift" in out
+
+    def test_get_status_reports_conflict_for_differing_real_dir(self, tmp_path):
+        """A real dir that differs from central is a conflict in status -
+        the same state sync skips - not a silent "ok copy"."""
+        from agent_skill_manager.services import sync as core
+
+        central, prod, user_dir, product = self._fixture(tmp_path)
+        with self._patches(central, product, prod):
+            results = core.get_status("my-skill")
+
+        assert len(results) == 1
+        assert results[0]["status"] == "conflict"
+        assert results[0]["method"] == "copy"
+        assert "differs" in results[0].get("reason", "")
+
+    def test_get_status_conflict_in_extra_dir(self, tmp_path):
+        """Companion to test_get_status_reports_ok_when_extra_dir_has_link:
+        a *differing* real copy in the extra dir is a conflict too."""
+        from agent_skill_manager.services import sync as core
+
+        central = tmp_path / "central"
+        skill = central / "my-skill"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text(
+            "---\nname: my-skill\n---\n", encoding="utf-8")
+        extra_dir = tmp_path / "extra-skills"
+        (extra_dir / "my-skill").mkdir(parents=True)
+        (extra_dir / "my-skill" / "SKILL.md").write_text(
+            "different content", encoding="utf-8")
+        product = {
+            "name": "TestProduct",
+            "short": "testprod",
+            "macos_path": tmp_path / "primary",
+            "windows_path": tmp_path / "primary",
+            "linux_path": tmp_path / "primary",
+            "sync_method": "symlink",
+            "extra_dirs_macos": [extra_dir],
+            "extra_dirs_windows": [extra_dir],
+            "extra_dirs_linux": [extra_dir],
+        }
+        with patch("agent_skill_manager.services.sync.CENTRAL_DIR", central), \
+             patch("agent_skill_manager.services.sync.PRODUCTS", [product]), \
+             patch("agent_skill_manager.services.sync.get_product_path",
+                   return_value=tmp_path / "primary"):
+            results = core.get_status("my-skill")
+
+        assert len(results) == 1
+        assert results[0]["status"] == "conflict"
+        assert "differs" in results[0].get("reason", "")
 
 
 class TestInstallSync:

@@ -43,7 +43,12 @@ def is_symlink_or_junction(path: Path) -> bool:
     return path.is_symlink()
 
 
-def create_link(src: Path, dst: Path, force: bool = False) -> tuple:
+def create_link(
+    src: Path,
+    dst: Path,
+    force: bool = False,
+    backup_dir: Path | None = None,
+) -> tuple:
     """Create symlink (macOS) or junction (Windows) from src to dst.
 
     Automatically falls back to copy if link creation fails.
@@ -55,10 +60,19 @@ def create_link(src: Path, dst: Path, force: bool = False) -> tuple:
     Identical content is safe to replace with a link and proceeds.  Pass
     ``force=True`` to overwrite a differing directory anyway.
 
+    Safety net (2026-12-07): with ``force=True`` and ``backup_dir`` set, the
+    differing directory is copied to ``backup_dir/<dst.name>`` before it
+    is removed, and the returned message records the backup path so the
+    sync engine can surface it (``backup_path_from_message``).
+
     Args:
         src: Source directory (must exist).
         dst: Destination path for the link.
         force: Overwrite an existing real directory even when it differs.
+        backup_dir: Directory to save a copy of a differing real directory
+            into before ``force`` removes it (``backup_dir/<dst.name>``).
+            Ignored without ``force``. A ``None`` (default) keeps the
+            pre-2026-12-07 behaviour of overwriting without a backup.
 
     Returns:
         Tuple of (success, method, message) where method is one of:
@@ -73,25 +87,51 @@ def create_link(src: Path, dst: Path, force: bool = False) -> tuple:
     dst.parent.mkdir(parents=True, exist_ok=True)
 
     # Remove existing link/dir if present
+    backup_path: Path | None = None
     if dst.exists() or dst.is_symlink():
         if is_symlink_or_junction(dst):
             dst.rmdir()
         elif dst.is_dir():
-            if not force and not _dirs_equivalent(src, dst):
+            differs = not _dirs_equivalent(src, dst)
+            if not force and differs:
                 return (
                     False,
                     "conflict",
                     (f"Real directory differs from central repo: {dst} "
-                    "(use --force to overwrite, or 'skillshuttle adopt' to keep a copy)"),
+                     "(use --force to overwrite - the old copy is backed up, "
+                     "or 'skillshuttle adopt' to keep a copy)"),
                 )
+            if force and differs and backup_dir is not None:
+                # 2026-12-07: never destroy a differing real dir without a copy
+                # when the caller offered a backup location.
+                backup_path = Path(backup_dir) / dst.name
+                backup_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copytree(dst, backup_path)
             shutil.rmtree(dst)
         else:
             dst.unlink()
 
-    if IS_WINDOWS:
-        return _create_junction(src, dst)
-    else:
-        return _create_symlink(src, dst)
+    result = _create_junction(src, dst) if IS_WINDOWS else _create_symlink(src, dst)
+    if backup_path is not None:
+        success, method, message = result
+        result = (success, method, message + f" (old copy backed up: {backup_path})")
+    return result
+
+
+def backup_path_from_message(message: str) -> str | None:
+    """Extract the backup path ``create_link`` embedded in its message.
+
+    ``create_link`` appends ``(old copy backed up: <path>)`` when ``force``
+    saved a differing real directory; this parses it back out so callers
+    (the sync engine summary) can report the exact location.
+
+    Returns:
+        The backup path string, or None when the message carries no backup.
+    """
+    marker = "(old copy backed up: "
+    if marker not in message:
+        return None
+    return message.split(marker, 1)[1].rsplit(")", 1)[0]
 
 
 def _dirs_equivalent(a: Path, b: Path) -> bool:

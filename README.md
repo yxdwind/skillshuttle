@@ -12,7 +12,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-0078D4?logo=linux&logoColor=white)](https://github.com/yxdwind/skillshuttle)
 [![License](https://img.shields.io/badge/License-MIT-22c55e?logo=opensourceinitiative&logoColor=white)](LICENSE)
-[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-534-22c55e)](tests/)
+[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-544-22c55e)](tests/)
 [![skills.sh](https://skills.sh/b/yxdwind/skillshuttle)](https://skills.sh/yxdwind/skillshuttle)
 [![Products](https://img.shields.io/badge/Products-14%20supported-8b5cf6)](#支持的产品14-个)
 
@@ -67,7 +67,7 @@ skillshuttle watch                                    # 可选：常驻监听，
 - **Windows**：`mklink /J` 创建 junction，无需管理员权限
 - **macOS / Linux**：`ln -s` 创建 symlink
 - **自动降级**：链接创建失败时自动降级为复制模式
-- **冲突保护**：产品目录里已有内容不同的同名真实目录时，`sync` 跳过并警告（`--force` 才覆盖），绝不静默清掉你手工维护的技能
+- **冲突保护**：产品目录里已有内容不同的同名真实目录时，`sync` 跳过并警告（`--force` 才覆盖，覆盖前自动备份到中央仓库 `.backups/<时间戳>/`），绝不静默清掉你手工维护的技能
 - **零依赖**：仅使用 Python 标准库
 
 ![Demo](docs/demo.gif)
@@ -127,9 +127,9 @@ python -m pip install -e . --no-build-isolation
 
 | 命令 | 做什么 | 详见 |
 |------|------|------|
-| `status` | 各产品的 skill 安装状态（含安全评分列） | — |
+| `status` | 各产品的 skill 安装状态（含安全评分列；与中央不一致的真实目录置顶提示为冲突） | — |
 | `list` | 列出中央仓库里的 skill（含安全评分） | [安全评测](#安全评测) |
-| `sync [skill]` | 把 skill 同步到所有产品；`--only` 指定产品，`--force` 覆盖冲突，`--gc` 清死链 | [工作原理](#工作原理) |
+| `sync [skill]` | 把 skill 同步到所有产品；`--only` 指定产品，`--force` 覆盖冲突（先备份），`--gc` 清死链，结尾输出汇总 | [工作原理](#工作原理) |
 | `watch` | 常驻监听中央仓库，保存即同步；`--auto-adopt` 把产品侧新 skill 收进中央 | [核心场景](#watch--改完即同步) |
 | `install <来源>` | 安装 skill（本地路径 / GitHub URL / skills.sh 简写 / zip）；默认跑规范与安全检查，`--sync` 装完即同步 | [安全评测](#安全评测) |
 | `search <词>` | 搜索 skills.sh 注册表；`--install N` 直接装第 N 条 | [skills.sh 生态](#skillssh-生态) |
@@ -299,7 +299,7 @@ skillshuttle/
 │   ├── controllers/cli.py        # CLI 命令（23 commands）
 │   ├── models/ · services/ · utils/   # 数据模型 / 业务逻辑 / 文件系统与事件监听
 ├── completion/                   # bash / zsh / fish 补全脚本
-└── tests/                        # 534 个测试（38 个文件）
+└── tests/                        # 544 个测试（38 个文件）
 ```
 
 ## 贡献

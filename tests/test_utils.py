@@ -5,6 +5,7 @@ import shutil
 
 import pytest
 from agent_skill_manager.utils.filesystem import (
+    backup_path_from_message,
     copy_skill,
     create_link,
     is_symlink_or_junction,
@@ -152,6 +153,55 @@ class TestCreateLink:
         assert method in ("symlink", "junction", "copy")
         assert (dst / "SKILL.md").exists()
         assert not (dst / "old.txt").exists()
+
+    def test_force_with_backup_dir_saves_old_copy(self, tmp_path):
+        """2026-12-07: --force + backup_dir copies the differing dir aside
+        before replacing it and records the backup path in the message."""
+        src = tmp_path / "src"
+        src.mkdir()
+        (src / "SKILL.md").write_text("new")
+        dst = tmp_path / "dst"
+        dst.mkdir()
+        (dst / "old.txt").write_text("old")
+
+        success, method, msg = create_link(
+            src, dst, force=True, backup_dir=tmp_path / "bk")
+        assert success
+        assert (tmp_path / "bk" / "dst" / "old.txt").exists()
+        assert "old copy backed up: " in msg
+        assert backup_path_from_message(msg) == str(tmp_path / "bk" / "dst")
+        assert (dst / "SKILL.md").exists()
+        assert not (dst / "old.txt").exists()
+
+    def test_force_without_backup_dir_keeps_old_behaviour(self, tmp_path):
+        """Callers that pass no backup_dir get the pre-2026-12-07 overwrite."""
+        src = tmp_path / "src"
+        src.mkdir()
+        (src / "SKILL.md").write_text("new")
+        dst = tmp_path / "dst"
+        dst.mkdir()
+        (dst / "old.txt").write_text("old")
+
+        success, method, msg = create_link(src, dst, force=True)
+        assert success
+        assert not (dst / "old.txt").exists()
+        assert backup_path_from_message(msg) is None
+
+    def test_backup_dir_ignored_without_force(self, tmp_path):
+        """backup_dir must not soften the conflict protection."""
+        src = tmp_path / "src"
+        src.mkdir()
+        (src / "SKILL.md").write_text("new")
+        dst = tmp_path / "dst"
+        dst.mkdir()
+        (dst / "old.txt").write_text("old")
+
+        success, method, msg = create_link(
+            src, dst, force=False, backup_dir=tmp_path / "bk")
+        assert not success
+        assert method == "conflict"
+        assert (dst / "old.txt").exists()
+        assert not (tmp_path / "bk").exists()
 
     def test_source_not_found(self, tmp_path):
         success, method, msg = create_link(tmp_path / "noexist", tmp_path / "dst")

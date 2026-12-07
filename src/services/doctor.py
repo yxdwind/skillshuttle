@@ -23,7 +23,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from ..config.products import PRODUCTS, get_product_path
-from ..utils.filesystem import is_symlink_or_junction
+from ..utils.filesystem import _dirs_equivalent, is_symlink_or_junction
 from .inventory import list_skills
 
 __all__ = ["doctor_report"]
@@ -106,22 +106,29 @@ def _settings_writable(path: Path) -> bool | None:
         return None  # missing / not a regular file
 
 
-def _scan_product_dir(pdir: Path, central_names: set[str]) -> dict:
+def _scan_product_dir(pdir: Path, central_names: set[str], central: Path | None = None) -> dict:
     """Link health for one product skills dir (read-only sweep).
 
     ``broken_names`` names the dead links so doctor can point at them;
     ``fork_dirs`` counts real (non-linked) folders whose name matches a
     central skill - the actual drift candidates.  Real folders with other
     names are product-local skills, not drift, and are not flagged.
+
+    ``fork_names`` (2026-12-07) narrows the forks to the ones that actually
+    differ from central - the exact set ``sync`` reports as conflicts -
+    so the repair plan can name them. It requires ``central`` (the central
+    repo root); without it the names stay empty and only the count is
+    reported, preserving the pre-2026-12-07 shape for callers without a repo.
     """
     links = broken = real_dirs = fork_dirs = 0
     broken_names: list[str] = []
+    fork_names: list[str] = []
     try:
         entries = list(pdir.iterdir())
     except OSError:
         return {
             "links": None, "broken_links": None, "broken_names": [],
-            "real_dirs": None, "fork_dirs": None,
+            "real_dirs": None, "fork_dirs": None, "fork_names": [],
         }
     for e in entries:
         if is_symlink_or_junction(e):
@@ -133,9 +140,11 @@ def _scan_product_dir(pdir: Path, central_names: set[str]) -> dict:
             real_dirs += 1
             if e.name in central_names:
                 fork_dirs += 1
+                if central is None or not _dirs_equivalent(central / e.name, e):
+                    fork_names.append(e.name)
     return {
         "links": links, "broken_links": broken, "broken_names": broken_names,
-        "real_dirs": real_dirs, "fork_dirs": fork_dirs,
+        "real_dirs": real_dirs, "fork_dirs": fork_dirs, "fork_names": fork_names,
     }
 
 
@@ -228,7 +237,7 @@ def doctor_report(central: Path | None = None, verbose: bool = True) -> dict:
         if pdir is None:
             product_rows.append(row)
             continue
-        scan = _scan_product_dir(pdir, central_names) if pdir.exists() else {}
+        scan = _scan_product_dir(pdir, central_names, base) if pdir.exists() else {}
         row.update(scan)
         if (scan.get("broken_links") or 0) > 0:
             broken_total += scan["broken_links"]
@@ -251,11 +260,21 @@ def doctor_report(central: Path | None = None, verbose: bool = True) -> dict:
             ),
         })
     if real_dir_products:
+        diff_names = [
+            f"{row['short']}/{name}"
+            for row in product_rows
+            for name in (row.get("fork_names") or [])
+        ]
+        diff_note = ""
+        if diff_names:
+            shown = ", ".join(diff_names[:8]) + (" ..." if len(diff_names) > 8 else "")
+            diff_note = f" - differs from central: {shown}"
         checks.append({
             "id": "drift-candidates", "severity": "warn",
             "detail": (
                 "product dirs contain real folders shadowing central skills: "
                 + ", ".join(real_dir_products)
+                + diff_note
                 + " - inspect with: skillshuttle drift"
                 + " (auto-adopted? use: skillshuttle adopt --undo <skill>)"
             ),
@@ -296,6 +315,10 @@ def _print_report(report: dict) -> None:
             parts.append(f"{row['broken_links']} dead ({shown})")
         if row.get("real_dirs"):
             parts.append(f"{row['real_dirs']} real dir(s)")
+        forks = row.get("fork_names") or []
+        if forks:
+            shown = ", ".join(forks[:4]) + (" ..." if len(forks) > 4 else "")
+            parts.append(f"{len(forks)} differs from central ({shown})")
         if row.get("settings_writable") is False:
             parts.append("settings.json LOCKED")
         print(f"    {row['name']:<28} {', '.join(parts)}")

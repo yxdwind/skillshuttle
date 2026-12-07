@@ -21,6 +21,6 @@ skillshuttle watch --json       # 机器可读事件流（供管道消费）
 
 ## 相关命令
 
-- `skillshuttle sync`：一次性同步；`--gc` 清理死链，`--force` 覆盖冲突的真实目录。
+- `skillshuttle sync`：一次性同步；`--gc` 清理死链，`--force` 覆盖冲突的真实目录（覆盖前自动备份到中央仓库 `.backups/<时间戳>/`，结尾输出一段汇总）。
 - `skillshuttle doctor --fix --apply`：体检并执行 relink / gc 两类自动修复——与 `watch` 的对账用的是同一套判定，边界说明见 [reliability-model.md](reliability-model.md)。
 - `skillshuttle drift`：查看产品目录里与中央仓库分叉的 skill。

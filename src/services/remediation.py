@@ -75,16 +75,29 @@ def build_fix_plan(
             "items": ", ".join(orphans),
         })
 
-    drift = [
-        row.get("short", "?") for row in report.get("products", [])
+    drift_rows = [
+        (row.get("short", "?"), row.get("fork_names") or [])
+        for row in report.get("products", [])
         if (row.get("fork_dirs") or 0) > 0
     ]
-    if drift:
+    if drift_rows:
+        # 2026-12-07: doctor now reports which forks actually differ from
+        # central (``fork_names``); name them so the plan is actionable
+        # instead of "run drift and look". Falls back to product names
+        # when a caller supplied no central repo to diff against.
+        drift_targets = [f"{short}/{name}" for short, names in drift_rows for name in names]
         manual.append({
             "id": "drift-candidates",
-            "command": "skillshuttle drift (then skillshuttle adopt or skillshuttle sync --force)",
-            "reason": "real directories shadow central skills - never overwritten automatically",
-            "items": ", ".join(sorted(drift)),
+            "command": (
+                "skillshuttle drift, then: skillshuttle adopt <product> "
+                "or skillshuttle sync <skill> --force (the old copy is backed up)"
+            ),
+            "reason": "real directories differ from central skills - never overwritten automatically",
+            "items": (
+                ", ".join(sorted(drift_targets))
+                if drift_targets
+                else ", ".join(sorted(short for short, _ in drift_rows))
+            ),
         })
 
     if not report.get("central", {}).get("exists", True):

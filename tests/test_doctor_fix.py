@@ -63,6 +63,17 @@ def test_manual_steps_cover_locked_settings_drift_orphans_and_env():
     assert "Manual steps" in render_plan(plan)
 
 
+def test_drift_candidates_name_differing_skills():
+    """2026-12-07: doctor's fork_names make the drift step actionable."""
+    report = _report(products=[_product("prodb", forks=1)])
+    report["products"][0]["fork_names"] = ["alpha"]
+    plan = build_fix_plan(report, {"alpha"})
+    item = next(m for m in plan["manual"] if m["id"] == "drift-candidates")
+    assert item["items"] == "prodb/alpha"
+    assert "--force" in item["command"]
+    assert "backed up" in item["command"]
+
+
 def test_cli_fix_dry_run_never_calls_sync(tmp_path, capsys):
     central = tmp_path / "central"
     central.mkdir()

@@ -137,6 +137,60 @@ class TestJsonFlag:
         assert kwargs.get("json_mode") is True
 
 
+class TestStatusConflictSummary:
+    """2026-12-07: status surfaces differing real dirs as conflicts, up front."""
+
+    def _conflict_fixture(self, tmp_path):
+        _ok_skill(tmp_path, "demo")
+        prod = tmp_path / "prod"
+        (prod / "demo").mkdir(parents=True)
+        # a real copy whose content differs from central (size differs)
+        (prod / "demo" / "SKILL.md").write_text("x" * 200, encoding="utf-8")
+        return prod
+
+    def _patches(self, tmp_path, prod):
+        from contextlib import contextmanager
+
+        fake = [{"name": "T", "short": "t", "macos_path": prod,
+                 "windows_path": prod, "linux_path": prod,
+                 "sync_method": "symlink"}]
+
+        @contextmanager
+        def _ctx():
+            with patch("agent_skill_manager.services.sync.CENTRAL_DIR", tmp_path), \
+                 patch("agent_skill_manager.controllers.cli.CENTRAL_DIR", tmp_path), \
+                 patch("agent_skill_manager.services.sync.PRODUCTS", fake), \
+                 patch("agent_skill_manager.controllers.cli.PRODUCTS", fake), \
+                 patch("agent_skill_manager.services.sync.get_product_path",
+                       return_value=prod):
+                yield
+        return _ctx()
+
+    def test_conflict_attention_block_printed_first(self, tmp_path, capsys):
+        from agent_skill_manager.controllers import cli
+
+        prod = self._conflict_fixture(tmp_path)
+        with self._patches(tmp_path, prod):
+            cli._print_status()
+        out = capsys.readouterr().out
+        assert "1 conflict(s)" in out
+        assert "t/demo" in out
+        assert "--force" in out
+        # the attention block precedes the table header
+        assert out.index("conflict(s)") < out.index("Skill")
+
+    def test_conflict_rows_in_json_carry_reason(self, tmp_path, capsys):
+        from agent_skill_manager.controllers import cli
+
+        prod = self._conflict_fixture(tmp_path)
+        with self._patches(tmp_path, prod):
+            cli._print_status(json_mode=True)
+        parsed = json.loads(capsys.readouterr().out)
+        row = parsed[0]
+        assert row["status"] == "conflict"
+        assert "differs" in row.get("reason", "")
+
+
 class TestFlagsDontConflict:
     """Quiet + JSON coexist cleanly: JSON wins for output shape, quiet
     suppresses headers / onboarding."""
