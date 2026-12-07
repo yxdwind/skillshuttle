@@ -139,7 +139,7 @@ python -m pip install -e . --no-build-isolation
 | `update [skill]` | 检查并应用 GitHub 来源 skill 的更新；`--check` 只看不动 | [核心场景](#update--升级技能upgrade--升级工具本身) |
 | `rollback <skill>` | 恢复 update 前的快照；`--list` 看有哪些 | — |
 | `drift [产品]` | 报告产品目录里与中央仓库分叉的 skill（new / differs） | — |
-| `doctor` | 环境与仓库体检（git / 代理 / 断链 / 漂移 / settings 锁）；`--fix --apply` 只执行自动修复 | — |
+| `doctor` | 环境与仓库体检（git / 代理 / 断链 / 漂移技能点名 / settings 锁）；`--fix --apply` 只执行自动修复 | — |
 | `audit [skill]` | 静态安全评测；`--residency` 看描述的上下文成本，`--overlap` 看描述重合度 | [安全评测](#安全评测) |
 | `verify [skill]` | 按 agentskills.io 规范 + 各产品 frontmatter 要求检查；`--format github` 供 CI | [skills.sh 生态](#skillssh-生态) |
 | `new <skill>` | 脚手架新建 skill；`--target` 按产品要求预填 frontmatter | [二次开发](#二次开发) |
@@ -165,6 +165,16 @@ skillshuttle watch --auto-adopt # 产品侧新装的 skill 自动收进中央仓
 
 挂在操作系统原生文件事件上（Linux inotify / macOS kqueue / Windows ReadDirectoryChangesW，标准库实现），保存后约 0.4 秒同步；每 30 秒对账一次，把产品侧丢失的链接补回；每次同步后自动复检安全评级。事件不可用时自动退回轮询，监听不中断。细节见 [docs/watch.md](docs/watch.md)。
 
+### status / drift — 冲突一眼可见，覆盖先备份
+
+```bash
+skillshuttle status               # 与中央不一致的真实目录，置顶集中提示
+skillshuttle drift                # 按产品列出分叉（new / differs）
+skillshuttle sync <skill> --force # 用中央版本覆盖冲突副本（旧副本先备份）
+```
+
+产品目录里「同名但内容不同」的真实目录，`status` 直接标为 conflict 并在输出最前面集中提示（`--json` 行同样携带 status 与 reason），`doctor` 也会点名这些技能；`sync` 不带 `--force` 时跳过它们并在结尾的 Summary 里计数。覆盖永远走 `--force`：旧副本自动备份到中央仓库 `.backups/<时间戳>/`，找得回来。
+
 ### update — 升级技能；upgrade — 升级工具本身
 
 ```bash
@@ -183,7 +193,7 @@ skillshuttle uninstall --dry-run   # 只打印计划
 skillshuttle uninstall             # 打印计划 → 确认 → 执行
 ```
 
-两条硬规则：**只删链接，不删数据**——产品目录里的真实目录与指向别处的链接原样保留并列出；**中央仓库不动**。命令末尾会给出卸载 CLI 本体的那条指令（Windows 上运行中的 `skillshuttle.exe` 被占用，pip 卸自己常失败，所以工具不替你做这一步）。完整步骤见 [docs/uninstall.md](docs/uninstall.md)。
+两条硬规则：**只删链接，不删数据**——产品目录里的真实目录与指向别处的链接原样保留并列出；**中央仓库不动**。命令末尾会给出卸载 CLI 本体的那条指令（Windows 上运行中的 `skillshuttle.exe` 被占用，pip 卸自己常失败，所以工具不替你做这一步）。完整步骤见 [docs/uninstall.md](docs/uninstall.md)；想恢复也简单，重跑 `skillshuttle sync` 即可全量重建链接与开关。
 
 ## 安全评测
 
@@ -332,6 +342,7 @@ skillshuttle/
 - **`drift` 跨产品目录扫描**：会读取家目录下的各产品目录，在权限受限的环境（如某些沙箱）可能被安全策略中断，请在授予权限的常规终端中运行。
 - **`publish` 门禁**：默认检查**全部**声明了额外 frontmatter 要求的产品；只发布到部分产品时用 `--target <short>` 收窄，避免被无关产品的字段要求拦截。
 - **安全评测的误报**：`audit` 是静态启发式分析，存在误报可能；高危结论请结合源码人工复核。
+- **`.backups` 只增不减**：`sync --force` 的备份存放在中央仓库 `.backups/<时间戳>/`，不会自动清理；确认不需要回滚后可手动删除。
 
 ## 许可证
 

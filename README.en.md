@@ -139,7 +139,7 @@ After installing, the `skillshuttle` command is on your PATH. To let an agent ma
 | `update [skill]` | Check and apply updates for GitHub-origin skills; `--check` only looks | [Core workflows](#update--upgrade-skills-upgrade--upgrade-the-tool) |
 | `rollback <skill>` | Restore the pre-update snapshot; `--list` shows what is available | — |
 | `drift [product]` | Report product-dir skills that diverge from the central repo (new / differs) | — |
-| `doctor` | Environment and repo health check (git / proxy / dead links / drift / settings locks); `--fix --apply` runs only the automatic repairs | — |
+| `doctor` | Environment and repo health check (git / proxy / dead links / named drift skills / settings locks); `--fix --apply` runs only the automatic repairs | — |
 | `audit [skill]` | Static security audit; `--residency` ranks description context cost, `--overlap` ranks description overlap | [Security audit](#security-audit) |
 | `verify [skill]` | Check skills against the agentskills.io spec plus per-product frontmatter requirements; `--format github` for CI | [skills.sh ecosystem](#skillssh-ecosystem) |
 | `new <skill>` | Scaffold a new skill; `--target` pre-fills frontmatter for a product | [Extend it](#extend-it) |
@@ -165,6 +165,16 @@ skillshuttle watch --auto-adopt # skills installed on the product side are adopt
 
 `watch` hooks the operating system's native file events (inotify on Linux, kqueue on macOS, ReadDirectoryChangesW on Windows — all standard library), syncs about 0.4 s after a save, reconciles every 30 s to restore links lost on the product side, and re-runs the security audit after every sync. When native events are unavailable it falls back to polling and never stops watching. Details: [docs/watch.md](docs/watch.md).
 
+### status / drift — conflicts at a glance, backed-up overwrites
+
+```bash
+skillshuttle status               # real dirs that differ from central, surfaced up front
+skillshuttle drift                # per-product divergence (new / differs)
+skillshuttle sync <skill> --force # overwrite the conflicting copy with central (old copy backed up)
+```
+
+A real directory with the same name but different content is reported by `status` as a conflict — an attention block at the very top, and `--json` rows carry the status and reason — while `doctor` names those skills. Without `--force`, `sync` skips them and counts them in the end-of-run Summary. Overwriting always goes through `--force`, and the old copy is backed up to `<central>/.backups/<timestamp>/` first, so nothing is lost.
+
 ### update — upgrade skills; upgrade — upgrade the tool
 
 ```bash
@@ -183,7 +193,7 @@ skillshuttle uninstall --dry-run   # print the plan only
 skillshuttle uninstall             # print the plan → confirm → run
 ```
 
-Two hard rules: **links only, never data** — real directories in product folders and links pointing elsewhere are kept and listed; **the central repo is never touched**. The command ends with the instruction that removes the CLI itself (on Windows the running `skillshuttle.exe` is locked, so pip uninstalling itself often fails — the tool hands you that step instead). Full procedure: [docs/uninstall.md](docs/uninstall.md).
+Two hard rules: **links only, never data** — real directories in product folders and links pointing elsewhere are kept and listed; **the central repo is never touched**. The command ends with the instruction that removes the CLI itself (on Windows the running `skillshuttle.exe` is locked, so pip uninstalling itself often fails — the tool hands you that step instead). Full procedure: [docs/uninstall.md](docs/uninstall.md); restoring later is one command — re-run `skillshuttle sync` and every link and switch comes back.
 
 ## Security Audit
 
@@ -332,6 +342,7 @@ Thanks to everyone who has contributed to this project:
 - **`drift` scans home-directory product folders**: in permission-restricted environments (some sandboxes) the scan may be interrupted by security policy; run it in a regular terminal with the usual permissions.
 - **`publish` gate**: by default it checks **every** product that declares extra frontmatter requirements; when you only publish to some products, narrow it with `skillshuttle publish <skill> --repo owner/name --target <short> [--target ...]` so unrelated products' requirements do not block you.
 - **Audit false positives**: `audit` down-weights findings in development / test paths (`test/`, `bin/`, …) but remains a static heuristic and can produce false positives; review high-severity findings against the source.
+- **`.backups` grows unbounded**: `--force` backups land in `<central>/.backups/<timestamp>/` and are never auto-cleaned; delete them manually once you are sure you will not roll back.
 
 ## License
 
