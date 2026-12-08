@@ -67,7 +67,7 @@ Every Chinese AI agent product keeps its own skills directory, so one skill has 
 - **Windows**: junctions are created with the native `_winapi` syscall first (~25x faster than spawning a `mklink /J` subprocess), falling back to `mklink /J` when unavailable; neither needs administrator rights
 - **macOS / Linux**: symlinks created with `ln -s`
 - **Automatic fallback**: when a link cannot be created, skillshuttle falls back to copying
-- **Conflict protection**: when a product directory already holds a real directory with the same name and different content, `sync` skips it with a warning (`--force` to overwrite - the old copy is backed up to `<central>/.backups/<timestamp>/` first) — a skill you maintain by hand is never silently wiped
+- **Conflict protection**: when a product directory already holds a real directory with the same name and different content (judged by relative paths and file sizes), `sync` skips it with a warning (`--force` to overwrite - the old copy is backed up to `<central>/.backups/<timestamp>/` first) — a skill you maintain by hand is never silently wiped
 - **Zero dependencies**: Python standard library only
 
 ![Demo](docs/demo.gif)
@@ -173,7 +173,7 @@ skillshuttle drift                # per-product divergence (new / differs)
 skillshuttle sync <skill> --force # overwrite the conflicting copy with central (old copy backed up)
 ```
 
-A real directory with the same name but different content is reported by `status` as a conflict — an attention block at the very top, and `--json` rows carry the status and reason — while `doctor` names those skills. Without `--force`, `sync` skips them and counts them in the end-of-run Summary. Overwriting always goes through `--force`, and the old copy is backed up to `<central>/.backups/<timestamp>/` first, so nothing is lost.
+A real directory with the same name but different content (judged by relative paths and file sizes) is reported by `status` as a conflict — an attention block at the very top, and `--json` rows carry the status and reason — while `doctor` names those skills. Without `--force`, `sync` skips them and counts them in the end-of-run Summary. Overwriting always goes through `--force`, and the old copy is backed up to `<central>/.backups/<timestamp>/` first, so nothing is lost.
 
 ### update — upgrade skills; upgrade — upgrade the tool
 
@@ -345,6 +345,7 @@ Thanks to everyone who has contributed to this project:
 - **`publish` gate**: by default it checks **every** product that declares extra frontmatter requirements; when you only publish to some products, narrow it with `skillshuttle publish <skill> --repo owner/name --target <short> [--target ...]` so unrelated products' requirements do not block you.
 - **Audit false positives**: `audit` down-weights findings in development / test paths (`test/`, `bin/`, …) but remains a static heuristic and can produce false positives; review high-severity findings against the source.
 - **`.backups` grows unbounded**: `--force` backups land in `<central>/.backups/<timestamp>/` and are never auto-cleaned; delete them manually once you are sure you will not roll back.
+- **Conflict detection is structural**: same-name directories are compared by relative paths and file sizes, not per-file bytes — a copy that differs only in content while keeping identical paths and sizes reads as equivalent (no conflict is reported, and `--force` overwriting it produces no backup). Counterexamples and impact live in [docs/invariants.md](docs/invariants.md) (I6-R / I7a-R).
 
 ## License
 

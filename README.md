@@ -67,7 +67,7 @@ skillshuttle watch                                    # 可选：常驻监听，
 - **Windows**：优先以 `_winapi` 原生系统调用创建 junction（比 `mklink /J` 子进程快约 25 倍），不可用时自动回退 `mklink /J`；两者均无需管理员权限
 - **macOS / Linux**：`ln -s` 创建 symlink
 - **自动降级**：链接创建失败时自动降级为复制模式
-- **冲突保护**：产品目录里已有内容不同的同名真实目录时，`sync` 跳过并警告（`--force` 才覆盖，覆盖前自动备份到中央仓库 `.backups/<时间戳>/`），绝不静默清掉你手工维护的技能
+- **冲突保护**：产品目录里已有内容不同的同名真实目录时（按相对路径与文件大小判定），`sync` 跳过并警告（`--force` 才覆盖，覆盖前自动备份到中央仓库 `.backups/<时间戳>/`），绝不静默清掉你手工维护的技能
 - **零依赖**：仅使用 Python 标准库
 
 ![Demo](docs/demo.gif)
@@ -173,7 +173,7 @@ skillshuttle drift                # 按产品列出分叉（new / differs）
 skillshuttle sync <skill> --force # 用中央版本覆盖冲突副本（旧副本先备份）
 ```
 
-产品目录里「同名但内容不同」的真实目录，`status` 直接标为 conflict 并在输出最前面集中提示（`--json` 行同样携带 status 与 reason），`doctor` 也会点名这些技能；`sync` 不带 `--force` 时跳过它们并在结尾的 Summary 里计数。覆盖永远走 `--force`：旧副本自动备份到中央仓库 `.backups/<时间戳>/`，找得回来。
+产品目录里「同名但内容不同」（判定口径：相对路径 + 文件大小）的真实目录，`status` 直接标为 conflict 并在输出最前面集中提示（`--json` 行同样携带 status 与 reason），`doctor` 也会点名这些技能；`sync` 不带 `--force` 时跳过它们并在结尾的 Summary 里计数。覆盖永远走 `--force`：旧副本自动备份到中央仓库 `.backups/<时间戳>/`，找得回来。
 
 ### update — 升级技能；upgrade — 升级工具本身
 
@@ -345,6 +345,7 @@ skillshuttle/
 - **`publish` 门禁**：默认检查**全部**声明了额外 frontmatter 要求的产品；只发布到部分产品时用 `--target <short>` 收窄，避免被无关产品的字段要求拦截。
 - **安全评测的误报**：`audit` 是静态启发式分析，存在误报可能；高危结论请结合源码人工复核。
 - **`.backups` 只增不减**：`sync --force` 的备份存放在中央仓库 `.backups/<时间戳>/`，不会自动清理；确认不需要回滚后可手动删除。
+- **冲突判定是结构级近似**：同名目录的比较口径为「相对路径 + 文件大小」，不逐文件比对字节——路径与大小恰好相同而内容不同的副本会被视为一致（不报冲突，`--force` 覆盖它时也不产生备份）。反例与影响面见 [docs/invariants.md](docs/invariants.md)（I6-R / I7a-R）。
 
 ## 许可证
 
