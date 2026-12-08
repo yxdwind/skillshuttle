@@ -348,6 +348,13 @@ REWRITES: list[Rewrite] = [
             "{products} 个国产 AI Agent 的 skill", "vibe-work submission (products)"),
     Rewrite("docs/vibe-work-submission.md", r"\d+ 个测试，",
             "{tests} 个测试，", "vibe-work submission (tests)"),
+    # The observability baseline froze its row at the 2026-11-15 numbers
+    # (15/21/396) while the tool moved on; the row now tracks the measured
+    # facts like every other public number. The historical monthly records
+    # below it are release-time snapshots and stay untouched.
+    Rewrite("docs/metrics.md", r"\| 产品 / 命令 / 测试 \| \d+ / \d+ / \d+ \|",
+            "| 产品 / 命令 / 测试 | {products} / {commands} / {tests} |",
+            "metrics baseline row"),
 ]
 
 

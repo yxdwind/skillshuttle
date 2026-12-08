@@ -251,6 +251,15 @@ def _fake_repo(tmp_path, monkeypatch):
         "| 11 个产品 | **15 个产品**（新增 Trae CN 等） |\n"
         "| 76 个测试 | **296 个测试**（三平台矩阵 CI） |\n",
         encoding="utf-8")
+    (tmp_path / "docs" / "metrics.md").write_text(
+        "# 可观测基线（手工更新，无遥测）\n\n"
+        "| 指标 | 基线 | 口径 / 注意 |\n"
+        "|------|------|-------------|\n"
+        "| 产品 / 命令 / 测试 | 15 / 21 / 396 | `skillshuttle products` · `pytest -q` |\n\n"
+        "| 月份 | 备注 |\n"
+        "|------|------|\n"
+        "| 2026-11 | 发布 v0.30.0；13 products / 489 tests / 22 commands |\n",
+        encoding="utf-8")
     monkeypatch.setattr(rel, "REPO", tmp_path)
     return tmp_path
 
@@ -327,6 +336,17 @@ def test_audit_numbers_flags_the_vibe_work_drift(tmp_path, monkeypatch):
     assert any("vibe-work-submission.md" in drift for drift in drifts)
     rel.sync_numbers(FACTS)
     assert rel.audit_numbers(FACTS) == []
+
+
+def test_sync_numbers_rewrites_the_metrics_baseline_row(tmp_path, monkeypatch):
+    """The observability baseline froze its row at 2026-11-15 numbers while
+    the tool moved on; the row now tracks the measured facts, and the
+    historical monthly records below it stay untouched."""
+    _fake_repo(tmp_path, monkeypatch)
+    rel.sync_numbers(FACTS)
+    text = (tmp_path / "docs" / "metrics.md").read_text(encoding="utf-8")
+    assert "| 产品 / 命令 / 测试 | 14 / 22 / 423 |" in text
+    assert "489 tests" in text  # release-time snapshots are not numbers-gated
 
 
 def test_sync_numbers_keeps_the_before_column_of_the_comparison_table(tmp_path, monkeypatch):
