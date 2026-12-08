@@ -187,6 +187,34 @@ def _pack_status(skill_dir: Path) -> str:
         return "packed"
     return "stale"
 
+def _classify_counts(rows: list[tuple[str, bool, str]]) -> dict[str, int]:
+    """Classify (product_short, ok, method) rows into summary buckets.
+
+    Extracted from the end-of-run summary (2026-12-07) so the counting is
+    a pure function the property suite can attack: for any row list the
+    buckets are exhaustive and disjoint (sum == len(rows)).
+    """
+    linked = native = conflicts = skipped = errors = 0
+    for _short, ok, method in rows:
+        if method == "conflict":
+            conflicts += 1
+        elif ok and method == "native":
+            native += 1
+        elif ok and (
+            method in ("junction", "symlink", "copy")
+            or (isinstance(method, str) and method.startswith("shared->"))
+        ):
+            linked += 1
+        elif not ok and method in ("pack", "n/a"):
+            skipped += 1
+        else:
+            errors += 1
+    return {
+        "linked": linked, "native": native, "conflicts": conflicts,
+        "skipped": skipped, "errors": errors,
+    }
+
+
 def sync_skill(
     skill_name: str | None = None,
     verbose: bool = True,
@@ -338,21 +366,9 @@ def sync_skill(
     # prints. ``watch`` calls with verbose=False and no conflicts, so the
     # per-change auto-sync stays silent.
     flat = [row for rows in results.values() for row in rows]
-    linked = native = conflicts = skipped = errors = 0
-    for _short, ok, method in flat:
-        if method == "conflict":
-            conflicts += 1
-        elif ok and method == "native":
-            native += 1
-        elif ok and (
-            method in ("junction", "symlink", "copy")
-            or (isinstance(method, str) and method.startswith("shared->"))
-        ):
-            linked += 1
-        elif not ok and method in ("pack", "n/a"):
-            skipped += 1
-        else:
-            errors += 1
+    counts = _classify_counts(flat)
+    linked, native = counts["linked"], counts["native"]
+    conflicts, skipped, errors = counts["conflicts"], counts["skipped"], counts["errors"]
     if verbose or conflicts or backups:
         parts = [f"{linked} linked", f"{native} native", f"{conflicts} conflict(s)"]
         if skipped:

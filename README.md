@@ -12,7 +12,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-0078D4?logo=linux&logoColor=white)](https://github.com/yxdwind/skillshuttle)
 [![License](https://img.shields.io/badge/License-MIT-22c55e?logo=opensourceinitiative&logoColor=white)](LICENSE)
-[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-544-22c55e)](tests/)
+[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-554-22c55e)](tests/)
 [![skills.sh](https://skills.sh/b/yxdwind/skillshuttle)](https://skills.sh/yxdwind/skillshuttle)
 [![Products](https://img.shields.io/badge/Products-14%20supported-8b5cf6)](#支持的产品14-个)
 
@@ -64,7 +64,7 @@ skillshuttle watch                                    # 可选：常驻监听，
 
 **核心设计**：中央仓库 `~/.agents/skills/` 作为唯一权威源，通过 symlink（macOS/Linux）或 junction（Windows）自动分发到各产品。对不支持文件系统的 DuMate，打包为 .zip 手动上传。
 
-- **Windows**：`mklink /J` 创建 junction，无需管理员权限
+- **Windows**：优先以 `_winapi` 原生系统调用创建 junction（比 `mklink /J` 子进程快约 25 倍），不可用时自动回退 `mklink /J`；两者均无需管理员权限
 - **macOS / Linux**：`ln -s` 创建 symlink
 - **自动降级**：链接创建失败时自动降级为复制模式
 - **冲突保护**：产品目录里已有内容不同的同名真实目录时，`sync` 跳过并警告（`--force` 才覆盖，覆盖前自动备份到中央仓库 `.backups/<时间戳>/`），绝不静默清掉你手工维护的技能
@@ -299,6 +299,8 @@ pip install pytest
 pytest tests/ -v
 ```
 
+核心不变量由固定种子的属性测试覆盖（[`tests/test_properties.py`](tests/test_properties.py)，零依赖、可复现），清单与已文档化的反例见 [docs/invariants.md](docs/invariants.md)。
+
 ### 项目结构
 
 ```
@@ -309,7 +311,7 @@ skillshuttle/
 │   ├── controllers/cli.py        # CLI 命令（23 commands）
 │   ├── models/ · services/ · utils/   # 数据模型 / 业务逻辑 / 文件系统与事件监听
 ├── completion/                   # bash / zsh / fish 补全脚本
-└── tests/                        # 544 个测试（38 个文件）
+└── tests/                        # 554 个测试（39 个文件）
 ```
 
 ## 贡献

@@ -12,7 +12,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-0078D4?logo=linux&logoColor=white)](https://github.com/yxdwind/skillshuttle)
 [![License](https://img.shields.io/badge/License-MIT-22c55e?logo=opensourceinitiative&logoColor=white)](LICENSE)
-[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-544-22c55e)](tests/)
+[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-554-22c55e)](tests/)
 [![skills.sh](https://skills.sh/b/yxdwind/skillshuttle)](https://skills.sh/yxdwind/skillshuttle)
 [![Products](https://img.shields.io/badge/Products-14%20supported-8b5cf6)](#supported-products-14)
 
@@ -64,7 +64,7 @@ Every Chinese AI agent product keeps its own skills directory, so one skill has 
 
 **Core design**: the central repo `~/.agents/skills/` is the single source of truth, distributed to every product through symlinks (macOS / Linux) or junctions (Windows). DuMate has no filesystem access, so it gets a .zip to upload by hand.
 
-- **Windows**: junctions created with `mklink /J`, no administrator rights needed
+- **Windows**: junctions are created with the native `_winapi` syscall first (~25x faster than spawning a `mklink /J` subprocess), falling back to `mklink /J` when unavailable; neither needs administrator rights
 - **macOS / Linux**: symlinks created with `ln -s`
 - **Automatic fallback**: when a link cannot be created, skillshuttle falls back to copying
 - **Conflict protection**: when a product directory already holds a real directory with the same name and different content, `sync` skips it with a warning (`--force` to overwrite - the old copy is backed up to `<central>/.backups/<timestamp>/` first) — a skill you maintain by hand is never silently wiped
@@ -299,6 +299,8 @@ pip install pytest
 pytest tests/ -v
 ```
 
+Core invariants are guarded by fixed-seed property tests ([`tests/test_properties.py`](tests/test_properties.py), zero-dependency and reproducible); the full list plus documented counterexamples lives in [docs/invariants.md](docs/invariants.md).
+
 ### Project structure
 
 ```
@@ -309,7 +311,7 @@ skillshuttle/
 │   ├── controllers/cli.py        # CLI commands (23 commands)
 │   ├── models/ · services/ · utils/   # data models / business logic / filesystem and event watching
 ├── completion/                   # bash / zsh / fish completion scripts
-└── tests/                        # 544 tests (38 files)
+└── tests/                        # 554 tests (39 files)
 ```
 
 ## Contributing

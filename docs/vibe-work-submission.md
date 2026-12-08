@@ -22,7 +22,7 @@
 - [x] 架构图（docs/architecture.svg）+ 终端演示图（docs/demo.svg）
 - [x] Release v1.1.1（含完整更新说明）
 - [x] LICENSE（MIT, Albert）+ SECURITY.md + PRIVACY.md
-- [x] 544 个测试，`pytest tests` 可复现
+- [x] 554 个测试，`pytest tests` 可复现
 - [ ] **待办**：文章发布后，把文章链接加进 README（回填动作）
 
 ## 三、发布步骤
