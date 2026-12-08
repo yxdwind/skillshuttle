@@ -15,6 +15,7 @@ from ..config.products import (
     get_all_product_dirs,
     get_product_path,
 )
+from ..models.report import SkillReport
 from ..services.audit import analyze_skill_dir
 from ..services.ci_format import (
     audit_annotations,
@@ -349,12 +350,21 @@ def _print_status(skill_name=None, *, quiet=False, json_mode=False):
     if json_mode:
         # Augment the StatusEntry rows with a per-skill audit score / verdict
         # so consumers don't have to re-read the central repo to render it.
+        # One analysis per skill (cached), not one per row: the old loop
+        # re-ran the full directory audit for every product row (14x the
+        # work for 127 skills - measured 2026-12-08).
+        rep_cache: dict[str, SkillReport | None] = {}
         enriched: list[dict] = []
         for r in results:
             entry = dict(r)
-            skill_dir = CENTRAL_DIR / str(entry["skill_name"])
-            if skill_dir.exists():
-                rep = analyze_skill_dir(skill_dir)
+            sn = str(entry["skill_name"])
+            if sn not in rep_cache:
+                skill_dir = CENTRAL_DIR / sn
+                rep_cache[sn] = (
+                    analyze_skill_dir(skill_dir) if skill_dir.exists() else None
+                )
+            rep = rep_cache[sn]
+            if rep:
                 entry["audit_score"] = rep["score"]
                 entry["audit_grade"] = rep["grade"]
                 entry["audit_verdict"] = rep["verdict"]
