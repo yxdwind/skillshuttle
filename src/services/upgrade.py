@@ -85,20 +85,6 @@ def is_newer(latest: str, current: str) -> bool:
 
 # ---------------------------------------------------------------- install mode
 
-def installed_version() -> str | None:
-    """Version of the installed distribution; ``None`` when not installed.
-
-    Looks for the canonical ``skillshuttle`` first, then the pre-rename
-    legacy ``cn-skill-sync``.
-    """
-    for candidate in (DIST_NAME, LEGACY_DIST_NAME):
-        try:
-            return importlib.metadata.version(candidate)
-        except importlib.metadata.PackageNotFoundError:
-            continue
-    return None
-
-
 def installed_dist_name() -> str | None:
     """Which distribution provides the running code, canonical or legacy."""
     for candidate in (DIST_NAME, LEGACY_DIST_NAME):

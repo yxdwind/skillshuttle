@@ -290,14 +290,6 @@ def _sample(names: list[str], limit: int = 3) -> str:
     return ", ".join(names[:limit]) + f", ... +{len(names) - limit} more"
 
 
-def _count_by_reason(items: list[dict]) -> dict[str, int]:
-    counts: dict[str, int] = {}
-    for item in items:
-        reason = item.get("reason", "kept")
-        counts[reason] = counts.get(reason, 0) + 1
-    return counts
-
-
 def print_plan(plan: dict) -> None:
     """Print the human-readable plan.
 
