@@ -24,6 +24,7 @@
 | I11 | 链接目标永远在中央仓库内（junction/symlink 由 create_link 构造保证） | 构造性成立 + 示例测试 | `tests/test_windows_junction.py` |
 | I12 | 审计缓存（A2）只服务报告与评分，绝不参与冲突判定 / sync / drift；签名（schema 版本 + 评测模式 + 模式集）或文件 stat 指纹变化即失效；损坏自愈 | 属性已证（9 例） | `tests/test_audit_cache.py` |
 | I13 | 连续第二次 sync 对已处目标态的 settings.json 原子写为 0（A1） | 属性已证（2 例） | `test_p11_*`（tests/test_properties.py） |
+| I16 | status 的链接判定：reparse/symlink 条目且名字 = 已枚举中央技能即为 ok（A3 scandir 化）。工具建的链接指向中央（I11）且被枚举的技能必存在，故活链性由构造保证；唯一行为差 = 用户手工建的指向外部已删目录的同名死链（旧 missing → 新 ok），已文档化并经真机 1778 行差分验证 | 真机差分 + P3/P4 属性测试 | `tests/test_properties.py`、`_scandir_link_map`（engine.py） |
 
 ## 反例（真实存在的不变量违反）
 

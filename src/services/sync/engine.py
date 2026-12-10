@@ -7,7 +7,9 @@ the sync namespace resolve through the package at call time via ``_pkg``."""
 from __future__ import annotations
 
 import contextlib
+import os
 import shutil
+import stat as _stat
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -22,6 +24,7 @@ from ...config.products import (
 )
 from ...models.report import StatusEntryDetail
 from ...utils.filesystem import (
+    _FILE_ATTRIBUTE_REPARSE_POINT,
     _dirs_equivalent,
     backup_path_from_message,
     create_link,
@@ -64,6 +67,41 @@ def print_onboarding() -> None:
     print("  3. skillshuttle watch                       auto-sync on every change")
     print()
 
+def _scandir_link_map(target: Path) -> dict[str, bool] | None:
+    """Enumerate a product dir once: entry name -> is a link.
+
+    Replaces the per-row stat pair (``exists()`` + the lstat inside
+    ``is_symlink_or_junction``) that dominated status runtime - measured
+    2026-12-09: 422 ms of ``nt.stat`` plus 114 ms of ``nt.lstat`` per full
+    status, against a ~208 ms enumeration floor for every product dir
+    combined (A3). The stat data comes from the directory read itself, so
+    the map costs no extra syscalls on Windows.
+
+    Liveness is deliberately **not** checked per entry: a reparse point
+    named like a listed skill counts as installed. Tool-made links always
+    target the central repo (invariant I11) and a listed skill exists in
+    central by construction, so its junction is always live; the only
+    behaviour delta is a user-made dead link pointing outside the repo,
+    documented as I16 in docs/invariants.md.
+    """
+    try:
+        with os.scandir(target) as it:
+            entries = list(it)
+    except OSError:
+        return None  # product dir absent: every row is "missing"
+    links: dict[str, bool] = {}
+    for entry in entries:
+        try:
+            st = entry.stat(follow_symlinks=False)
+        except OSError:
+            continue
+        if os.name == "nt":
+            links[entry.name] = bool(st.st_file_attributes & _FILE_ATTRIBUTE_REPARSE_POINT)
+        else:
+            links[entry.name] = _stat.S_ISLNK(st.st_mode)
+    return links
+
+
 def get_status(skill_name: str | None = None) -> list[StatusEntryDetail]:
     """Get installation status of skills across all products.
 
@@ -81,6 +119,16 @@ def get_status(skill_name: str | None = None) -> list[StatusEntryDetail]:
         skills = [s for s in skills if s.name == skill_name]
         if not skills:
             return []
+
+    # A3: one enumeration per distinct product dir instead of a stat pair
+    # per row (1778 rows x 2 syscalls before).
+    dir_maps: dict[Path, dict[str, bool] | None] = {}
+    for p in _pkg.PRODUCTS:
+        if p["sync_method"] in ("native", "pack"):
+            continue
+        target = _pkg.get_product_path(p)
+        if target is not None and target not in dir_maps:
+            dir_maps[target] = _scandir_link_map(target)
 
     results: list[StatusEntryDetail] = []
     for skill_dir in skills:
@@ -111,12 +159,21 @@ def get_status(skill_name: str | None = None) -> list[StatusEntryDetail]:
                 elif target in computed:
                     entry["status"], entry["method"] = computed[target]
                 else:
-                    link_path = target / skill_dir.name
-                    if link_path.exists() or link_path.is_symlink():
-                        if _pkg.is_symlink_or_junction(link_path):
-                            entry["status"] = "ok"
-                            entry["method"] = "link"
-                        elif _dirs_equivalent(skill_dir, link_path):
+                    link_map = dir_maps.get(target)
+                    is_link = (
+                        link_map.get(skill_dir.name)
+                        if link_map is not None else None
+                    )
+                    if is_link:
+                        # a reparse point / symlink named like the listed
+                        # skill - live by construction (see I11 / I16)
+                        entry["status"] = "ok"
+                        entry["method"] = "link"
+                    elif is_link is False:
+                        # entry exists and is not a link: real dir (or file)
+                        # - same conflict / copy decision as before
+                        link_path = target / skill_dir.name
+                        if _dirs_equivalent(skill_dir, link_path):
                             entry["status"] = "ok"
                             entry["method"] = "copy"
                         else:

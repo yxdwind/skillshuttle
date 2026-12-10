@@ -215,6 +215,16 @@ def _scan_text(
     When *dev* is True (the file lives in a development / test path) the
     finding's severity is down-weighted and tagged so benign dev tooling does
     not distort the skill's security score.
+
+    A4 note (2026-12-10): three single-pass rewrites of this loop were built
+    and measured against the real repo - whole-text per pattern (+3%),
+    candidate-anchored verification (2.5x SLOWER), span-window search (2.5x
+    SLOWER), literal-prefix gates (+5%, with a quantifier bug that produced
+    false negatives). All were reverted: the regex engine's cost is
+    per-position-per-alternative, so grouping patterns cannot reduce the
+    scanning work, and the honest cold-path win lives in the A2 content
+    cache (this loop only runs for files whose stat fingerprint changed),
+    not in the scan itself.
     """
     seen = set()
     # split once, not once per pattern: with ~40 patterns per category the
