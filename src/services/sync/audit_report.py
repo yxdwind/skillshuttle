@@ -7,11 +7,16 @@ from pathlib import Path
 import agent_skill_manager.services.sync as _pkg
 
 from ...models.report import SkillReport
-from ..audit import analyze_all, analyze_skill_dir
 from .engine import FOOTER
 
+# A5 (2026-12-09): audit_cache (and through it the audit regex engine) is
+# imported inside the two entry points below - ``services.sync.install``
+# imports this module, so a top-level import would put the whole audit
+# chain back on every sync/command path.
 
-def audit_skill(skill_name: str, verbose: bool = True) -> SkillReport | None:
+
+def audit_skill(skill_name: str, verbose: bool = True,
+                refresh: bool = False) -> SkillReport | None:
     """Run the static security audit on a skill in the central repository.
 
     Args:
@@ -26,14 +31,17 @@ def audit_skill(skill_name: str, verbose: bool = True) -> SkillReport | None:
         if verbose:
             print(f"Skill not found: {skill_name}")
         return None
-    report = analyze_skill_dir(skill_dir)
+    from ..audit_cache import analyze_skill_dir_cached
+
+    report = analyze_skill_dir_cached(skill_dir, refresh=refresh)
     if verbose:
         _print_audit_report(report)
     return report
-
-def audit_all(verbose: bool = True) -> list[SkillReport]:
+def audit_all(verbose: bool = True, refresh: bool = False) -> list[SkillReport]:
     """Audit all skills in the central repository. Returns list of reports."""
-    reports = analyze_all(_pkg.CENTRAL_DIR)
+    from ..audit_cache import analyze_all_cached
+
+    reports = analyze_all_cached(_pkg.CENTRAL_DIR, refresh=refresh)
     if verbose:
         if not reports:
             print("No skills found in central repository.")

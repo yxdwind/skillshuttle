@@ -56,6 +56,10 @@ def add_audit(sub, *, quiet, common) -> None:
         "--fail-on", default=None, metavar="GRADES",
         help="Comma-separated audit grades that fail the run (e.g. D,F)",
     )
+    p_audit.add_argument(
+        "--refresh", action="store_true",
+        help="Force a fresh scan, ignoring the audit cache",
+    )
 
 
 def add_watch(sub, *, quiet, common) -> None:

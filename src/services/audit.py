@@ -278,6 +278,28 @@ def _score(findings: list[Finding]) -> int:
     return max(0, 100 - total)
 
 
+def iter_audit_files(skill_dir: Path) -> list[Path]:
+    """The files the audit reads (skip rules applied), in rglob order.
+
+    Also the cache-key file set for ``services.audit_cache`` - the two
+    must stay in lockstep, so the cache wrapper calls this instead of
+    duplicating the filters.
+    """
+    files = []
+    if skill_dir.exists():
+        for p in skill_dir.rglob("*"):
+            if not p.is_file():
+                continue
+            if any(part in SKIP_DIRS for part in p.parts):
+                continue
+            if p.suffix.lower() in SKIP_FILE_SUFFIXES:
+                continue
+            if p.name in SKIP_FILE_NAMES:
+                continue
+            files.append(p)
+    return files
+
+
 def analyze_skill_dir(skill_dir: Path) -> SkillReport:
     """Run the full static audit on one skill directory.
 
@@ -294,18 +316,7 @@ def analyze_skill_dir(skill_dir: Path) -> SkillReport:
     dev_mode = os.environ.get("ASKILL_AUDIT_DEV_MODE", "downweight").lower()
 
     skill_md = skill_dir / "SKILL.md"
-    files = []
-    if skill_dir.exists():
-        for p in skill_dir.rglob("*"):
-            if not p.is_file():
-                continue
-            if any(part in SKIP_DIRS for part in p.parts):
-                continue
-            if p.suffix.lower() in SKIP_FILE_SUFFIXES:
-                continue
-            if p.name in SKIP_FILE_NAMES:
-                continue
-            files.append(p)
+    files = iter_audit_files(skill_dir)
     # stat each file once and reuse the sizes: total_bytes and the
     # per-file MAX_FILE_BYTES gate used to stat every file twice, and on
     # Windows each stat is a full metadata round-trip (measured 2026-12-08:

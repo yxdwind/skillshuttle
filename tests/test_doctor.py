@@ -156,9 +156,11 @@ def test_cli_exit_code_mapping(tmp_path):
     from agent_skill_manager.controllers import cli
 
     ns = type("NS", (), {"json_mode": False})()
-    with patch.object(cli, "doctor_report",
+    # doctor_report is imported inside _cmd_doctor (A5 lazy import), so the
+    # seam lives on the doctor module; the assertions are unchanged.
+    with patch.object(doctor_mod, "doctor_report",
                       return_value={"ok": True, "checks": [], "central": {}, "products": []}):
         assert cli._cmd_doctor(ns) == 0
-    with patch.object(cli, "doctor_report",
+    with patch.object(doctor_mod, "doctor_report",
                       return_value={"ok": False, "checks": [], "central": {}, "products": []}):
         assert cli._cmd_doctor(ns) == 1

@@ -3,6 +3,7 @@
 import json
 from unittest.mock import patch
 
+import agent_skill_manager.services.doctor as doctor_mod
 import pytest
 from agent_skill_manager.controllers import cli
 from agent_skill_manager.services.remediation import build_fix_plan, render_plan
@@ -81,7 +82,7 @@ def test_cli_fix_dry_run_never_calls_sync(tmp_path, capsys):
         products=[_product("proda", ["gone-skill"])],
         central={"dir": str(central), "exists": True},
     )
-    with patch.object(cli, "doctor_report", return_value=report), \
+    with patch.object(doctor_mod, "doctor_report", return_value=report), \
          patch.object(cli, "sync_skill") as sync, \
          patch.object(cli, "gc_dead_links") as gc:
         cli.main(["doctor", "--fix", "--quiet"])
@@ -100,7 +101,7 @@ def test_cli_apply_executes_both_auto_actions(tmp_path, capsys):
         products=[_product("proda", ["alpha", "gone-skill"])],
         central={"dir": str(central), "exists": True},
     )
-    with patch.object(cli, "doctor_report", return_value=report), \
+    with patch.object(doctor_mod, "doctor_report", return_value=report), \
          patch.object(cli, "sync_skill") as sync, \
          patch.object(cli, "gc_dead_links") as gc:
         cli.main(["doctor", "--fix", "--apply", "--quiet"])
@@ -120,7 +121,7 @@ def test_json_fix_output_is_machine_readable(tmp_path, capsys):
     central = tmp_path / "central"
     central.mkdir()
     report = _report(central={"dir": str(central), "exists": True})
-    with patch.object(cli, "doctor_report", return_value=report):
+    with patch.object(doctor_mod, "doctor_report", return_value=report):
         cli.main(["doctor", "--fix", "--json", "--quiet"])
     data = json.loads(capsys.readouterr().out)
     assert data["plan"]["noop"] is True

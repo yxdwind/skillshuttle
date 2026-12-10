@@ -11,9 +11,10 @@ from ..models.product import ProductSpec
 
 HOME = Path.home()
 LOCALAPPDATA = Path(os.environ.get("LOCALAPPDATA", HOME / "AppData" / "Local"))
-IS_WINDOWS = platform.system() == "Windows"
-IS_MACOS = platform.system() == "Darwin"
-IS_LINUX = platform.system() == "Linux"
+_SYSTEM = platform.system()  # one uname() call (~30 ms first-touch) instead of three
+IS_WINDOWS = _SYSTEM == "Windows"
+IS_MACOS = _SYSTEM == "Darwin"
+IS_LINUX = _SYSTEM == "Linux"
 
 # Central repository - the authoritative source for all skills
 CENTRAL_DIR = HOME / ".agents" / "skills"

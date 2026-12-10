@@ -287,7 +287,7 @@ def sync_skill(
         if force else None
     )
     backups: list[str] = []
-    settings_stats = {"ok": 0}
+    settings_stats = {"ok": 0, "checked": 0}
 
     # Cap concurrency so a huge PRODUCTS list (or low-RAM CI) doesn't spawn
     # too many simultaneous ``mklink`` subprocesses; 8 is plenty for I/O.
@@ -375,8 +375,9 @@ def sync_skill(
             parts.append(f"{skipped} skipped (pack/no build)")
         if errors:
             parts.append(f"{errors} error(s)")
-        if settings_stats["ok"]:
-            parts.append(f"{settings_stats['ok']} settings updated")
+        if settings_stats["checked"]:
+            parts.append(f"{settings_stats['checked']} settings checked "
+                         f"({settings_stats['ok']} updated)")
         print()
         print("  Summary: " + " \u00b7 ".join(parts))
         if conflicts:
@@ -529,9 +530,13 @@ def _sync_one_product(
         # instead of burying it per-product.
         with state_lock:
             enable_result = _enable_in_settings(settings_path, skill_dir.name, verbose=verbose)
+        if settings_stats is not None:
+            settings_stats["checked"] += 1
         if enable_result == "ok":
             if settings_stats is not None:
                 settings_stats["ok"] += 1
+        elif enable_result == "unchanged":
+            pass  # A1: already in the target state, nothing written
         else:
             settings_issues.append((p["name"], str(settings_path), enable_result))
 

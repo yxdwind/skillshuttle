@@ -22,6 +22,8 @@
 | I9 | 原子写往返一致且成功后不留临时文件（回归 4.2） | 属性已证（60 例） | `test_p8_atomic_write_round_trips_and_cleans_up` |
 | I10 | `remove_path` 只删链接本身，绝不穿透到中央仓库目标 | 示例测试覆盖 | `tests/test_utils.py`（remove_path 系列） |
 | I11 | 链接目标永远在中央仓库内（junction/symlink 由 create_link 构造保证） | 构造性成立 + 示例测试 | `tests/test_windows_junction.py` |
+| I12 | 审计缓存（A2）只服务报告与评分，绝不参与冲突判定 / sync / drift；签名（schema 版本 + 评测模式 + 模式集）或文件 stat 指纹变化即失效；损坏自愈 | 属性已证（9 例） | `tests/test_audit_cache.py` |
+| I13 | 连续第二次 sync 对已处目标态的 settings.json 原子写为 0（A1） | 属性已证（2 例） | `test_p11_*`（tests/test_properties.py） |
 
 ## 反例（真实存在的不变量违反）
 

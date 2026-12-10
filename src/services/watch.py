@@ -34,7 +34,7 @@ from ..config.products import (
 )
 from ..utils.filesystem import is_symlink_or_junction, remove_path
 from ..utils.watcher import PollingWatcher, create_watcher
-from .audit import analyze_skill_dir
+from .audit_cache import analyze_skill_dir_cached
 from .auto_adopt import TIME_BUDGET_S, adopt_one, scan_candidates
 from .sync import _disable_in_settings, list_skills, sync_skill
 
@@ -203,7 +203,7 @@ def audit_downgrade_check(
     skill_dir = CENTRAL_DIR / skill_name
     if not skill_dir.exists():
         return None
-    report = analyze_skill_dir(skill_dir)
+    report = analyze_skill_dir_cached(skill_dir)
     verdict = report.get("verdict", "safe")
     score = report.get("score", 100)
     if prev_verdict is not None:
@@ -347,7 +347,7 @@ def watch_loop(
     known_verdicts: dict[str, str] = {}
     # prime the initial verdict table without spamming
     for s in list_skills():
-        rep = analyze_skill_dir(s)
+        rep = analyze_skill_dir_cached(s)
         known_verdicts[s.name] = rep.get("verdict", "safe")
 
     # Self-heal cadence. The diff below only sees central-side changes, so a

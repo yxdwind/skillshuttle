@@ -12,7 +12,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-0078D4?logo=linux&logoColor=white)](https://github.com/yxdwind/skillshuttle)
 [![License](https://img.shields.io/badge/License-MIT-22c55e?logo=opensourceinitiative&logoColor=white)](LICENSE)
-[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-555-22c55e)](tests/)
+[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-569-22c55e)](tests/)
 [![skills.sh](https://skills.sh/b/yxdwind/skillshuttle)](https://skills.sh/yxdwind/skillshuttle)
 [![Products](https://img.shields.io/badge/Products-14%20supported-8b5cf6)](#支持的产品14-个)
 
@@ -127,7 +127,7 @@ python -m pip install -e . --no-build-isolation
 
 | 命令 | 做什么 | 详见 |
 |------|------|------|
-| `status` | 各产品的 skill 安装状态（含安全评分列；与中央不一致的真实目录置顶提示为冲突） | — |
+| `status` | 各产品的 skill 安装状态（含安全评分列；与中央不一致的真实目录置顶提示为冲突）；`--refresh` 强制重扫安全评测 | — |
 | `list` | 列出中央仓库里的 skill（含安全评分） | [安全评测](#安全评测) |
 | `sync [skill]` | 把 skill 同步到所有产品；`--only` 指定产品，`--force` 覆盖冲突（先备份），`--gc` 清死链，结尾输出汇总 | [工作原理](#工作原理) |
 | `watch` | 常驻监听中央仓库，保存即同步；`--auto-adopt` 把产品侧新 skill 收进中央 | [核心场景](#watch--改完即同步) |
@@ -140,7 +140,7 @@ python -m pip install -e . --no-build-isolation
 | `rollback <skill>` | 恢复 update 前的快照；`--list` 看有哪些 | — |
 | `drift [产品]` | 报告产品目录里与中央仓库分叉的 skill（new / differs） | — |
 | `doctor` | 环境与仓库体检（git / 代理 / 断链 / 漂移技能点名 / settings 锁）；`--fix --apply` 只执行自动修复 | — |
-| `audit [skill]` | 静态安全评测；`--residency` 看描述的上下文成本，`--overlap` 看描述重合度 | [安全评测](#安全评测) |
+| `audit [skill]` | 静态安全评测；`--residency` 看描述的上下文成本，`--overlap` 看描述重合度，`--refresh` 忽略结果缓存强制重扫 | [安全评测](#安全评测) |
 | `verify [skill]` | 按 agentskills.io 规范 + 各产品 frontmatter 要求检查；`--format github` 供 CI | [skills.sh 生态](#skillssh-生态) |
 | `new <skill>` | 脚手架新建 skill；`--target` 按产品要求预填 frontmatter | [二次开发](#二次开发) |
 | `publish <skill>` | 门禁校验后发布到 git 仓库；`--push` 实发 | [skills.sh 生态](#skillssh-生态) |
@@ -311,7 +311,7 @@ skillshuttle/
 │   ├── controllers/cli.py        # CLI 命令（23 commands）
 │   ├── models/ · services/ · utils/   # 数据模型 / 业务逻辑 / 文件系统与事件监听
 ├── completion/                   # bash / zsh / fish 补全脚本
-└── tests/                        # 555 个测试（39 个文件）
+└── tests/                        # 569 个测试（41 个文件）
 ```
 
 ## 贡献
@@ -344,6 +344,7 @@ skillshuttle/
 - **`drift` 跨产品目录扫描**：会读取家目录下的各产品目录，在权限受限的环境（如某些沙箱）可能被安全策略中断，请在授予权限的常规终端中运行。
 - **`publish` 门禁**：默认检查**全部**声明了额外 frontmatter 要求的产品；只发布到部分产品时用 `--target <short>` 收窄，避免被无关产品的字段要求拦截。
 - **安全评测的误报**：`audit` 是静态启发式分析，存在误报可能；高危结论请结合源码人工复核。
+- **安全评测结果按内容缓存**：结论只随文件变化而重算（键为相对路径 + 大小 + mtime），并按模式集 / 评测模式指纹失效；缓存只服务展示与评分，**绝不参与冲突判定、sync 或 drift**。同尺寸同 mtime 的原地改写理论上会多显示一轮旧结论（正常编辑器必改 mtime）；`--refresh` 或环境变量 `ASKILL_AUDIT_CACHE=off` 可强制重扫，缓存文件损坏时自动重建。
 - **`.backups` 只增不减**：`sync --force` 的备份存放在中央仓库 `.backups/<时间戳>/`，不会自动清理；确认不需要回滚后可手动删除。
 - **冲突判定是结构级近似**：同名目录的比较口径为「相对路径 + 文件大小」，不逐文件比对字节——路径与大小恰好相同而内容不同的副本会被视为一致（不报冲突，`--force` 覆盖它时也不产生备份）。反例与影响面见 [docs/invariants.md](docs/invariants.md)（I6-R / I7a-R）。
 

@@ -16,21 +16,14 @@ from ..config.products import (
     get_product_path,
 )
 from ..models.report import SkillReport
-from ..services.audit import analyze_skill_dir
 from ..services.ci_format import (
     audit_annotations,
     grades_failed,
     parse_fail_on,
     verify_annotations,
 )
-from ..services.doctor import doctor_report
-from ..services.get import get_skill
-from ..services.manifest import bundle_manifest, install_manifest
-from ..services.overlap import overlap_rows, render_overlap
 from ..services.paths_export import build_path_records
-from ..services.publish import publish_skill
 from ..services.remediation import build_fix_plan, render_plan
-from ..services.scaffold import create_skill
 from ..services.sync import (
     FOOTER,
     adopt_from_platform,
@@ -47,6 +40,14 @@ from ..services.sync import (
     sync_skill,
 )
 from ..utils.filesystem import read_skill_metadata
+
+# A5 (2026-12-09), revised after the test-seam inventory: config.products
+# and services.sync stay module-level (32 test sites patch
+# ``controllers.cli.CENTRAL_DIR/PRODUCTS/get_status/install_skill``, and
+# after breaking the sync -> audit import edge they are cheap). The truly
+# heavy, seam-free modules stay lazy: services.audit_cache (~63 ms, via the
+# status/list/audit score paths), services.doctor (~21 ms), services.get
+# (~19 ms), and the audit-pulling manifest/publish/scaffold trio.
 
 
 def _print_product_paths():
@@ -118,6 +119,8 @@ def _print_products(*, quiet=False, json_mode=False):
 
 def _print_list(*, quiet=False, json_mode=False):
     """List all skills in the central repository."""
+    from ..services.audit_cache import analyze_skill_dir_cached
+
     skills = list_skills()
     if not skills:
         if json_mode:
@@ -135,7 +138,7 @@ def _print_list(*, quiet=False, json_mode=False):
         entries = []
         for s in skills:
             meta = read_skill_metadata(s)
-            report = analyze_skill_dir(s)
+            report = analyze_skill_dir_cached(s)
             fields, _ = parse_frontmatter(
                 (s / "SKILL.md").read_text(encoding="utf-8", errors="replace")
             )
@@ -158,7 +161,7 @@ def _print_list(*, quiet=False, json_mode=False):
     verdict_icon = {"safe": "OK", "caution": "CAUTION", "risky": "RISKY", "dangerous": "DANGEROUS"}
     for s in skills:
         meta = read_skill_metadata(s)
-        report = analyze_skill_dir(s)
+        report = analyze_skill_dir_cached(s)
         print(f"  {s.name}  [score {report['score']}/100 grade {report['grade']} {verdict_icon[report['verdict']]}]")
         if meta.get("description"):
             desc = meta["description"][:80]
@@ -166,7 +169,7 @@ def _print_list(*, quiet=False, json_mode=False):
     print()
 
 
-def _print_status_grouped(sn, by_skill, product_shorts, term_w, central):
+def _print_status_grouped(sn, by_skill, product_shorts, term_w, central, refresh=False):
     """Render one skill as a grouped block (v0.25.1, replaces the 6-char
     squeezed table when 14 products can not fit the terminal).
 
@@ -176,6 +179,8 @@ def _print_status_grouped(sn, by_skill, product_shorts, term_w, central):
     wide-table mode; the value here is who has the skill and who does not.
     """
     import textwrap
+
+    from ..services.audit_cache import analyze_skill_dir_cached
 
     verdict_icon = {"safe": "OK", "caution": "CAUTION", "risky": "RISKY", "dangerous": "DANGEROUS"}
     print(f"\n{sn}")
@@ -200,11 +205,11 @@ def _print_status_grouped(sn, by_skill, product_shorts, term_w, central):
         ))
     skill_dir = Path(central) / sn
     if skill_dir.exists():
-        report = analyze_skill_dir(skill_dir)
+        report = analyze_skill_dir_cached(skill_dir, refresh=refresh)
         print(f"  {'score'.ljust(14)}{report['score']}/{report['grade']} {verdict_icon[report['verdict']]}")
 
 
-def _print_status(skill_name=None, *, quiet=False, json_mode=False):
+def _print_status(skill_name=None, *, quiet=False, json_mode=False, refresh=False):
     """Print installation status of skills across all products.
 
     Column widths adapt to fit the terminal:
@@ -224,6 +229,8 @@ def _print_status(skill_name=None, *, quiet=False, json_mode=False):
         json_mode: emit one JSON object (list of per-product StatusEntry
             records) instead of the formatted table.
     """
+    from ..services.audit_cache import analyze_skill_dir_cached
+
     results = get_status(skill_name)
     if not results:
         if json_mode:
@@ -313,7 +320,8 @@ def _print_status(skill_name=None, *, quiet=False, json_mode=False):
 
     for sn in order:
         if grouped:
-            _print_status_grouped(sn, by_skill, product_shorts, term_w, CENTRAL_DIR)
+            _print_status_grouped(sn, by_skill, product_shorts, term_w, CENTRAL_DIR,
+                                  refresh=refresh)
             continue
         row = f"{sn[:skill_w]:<{skill_w}}"
         for ps in product_shorts:
@@ -335,7 +343,7 @@ def _print_status(skill_name=None, *, quiet=False, json_mode=False):
         if show_score and not json_mode:
             skill_dir = CENTRAL_DIR / sn
             if skill_dir.exists():
-                report = analyze_skill_dir(skill_dir)
+                report = analyze_skill_dir_cached(skill_dir, refresh=refresh)
                 row += _cell(f"{report['score']}/{report['grade']} {verdict_icon[report['verdict']]}", score_w)
             else:
                 row += _cell("n/a", score_w)
@@ -361,7 +369,8 @@ def _print_status(skill_name=None, *, quiet=False, json_mode=False):
             if sn not in rep_cache:
                 skill_dir = CENTRAL_DIR / sn
                 rep_cache[sn] = (
-                    analyze_skill_dir(skill_dir) if skill_dir.exists() else None
+                    analyze_skill_dir_cached(skill_dir, refresh=refresh)
+                    if skill_dir.exists() else None
                 )
             rep = rep_cache[sn]
             if rep:
@@ -461,7 +470,7 @@ def _print_adopt(
 
 def _print_audit(
     skill_name=None, *, quiet=False, json_mode=False,
-    fail_on=None, gh_format=False,
+    fail_on=None, gh_format=False, refresh=False,
 ):
     """Audit one or all skills and print reports.
 
@@ -472,9 +481,9 @@ def _print_audit(
     fail_on = fail_on or set()
     if json_mode or fail_on or gh_format:
         reports = (
-            [audit_skill(skill_name, verbose=False)]
+            [audit_skill(skill_name, verbose=False, refresh=refresh)]
             if skill_name
-            else audit_all(verbose=False)
+            else audit_all(verbose=False, refresh=refresh)
         )
         reports = [r for r in reports if r is not None]
         failed = grades_failed(reports, fail_on)
@@ -491,13 +500,14 @@ def _print_audit(
             print("  gate failed for: " + ", ".join(failed))
         return 1 if failed else 0
     if skill_name:
-        audit_skill(skill_name, verbose=not quiet)
+        audit_skill(skill_name, verbose=not quiet, refresh=refresh)
     else:
-        audit_all(verbose=not quiet)
+        audit_all(verbose=not quiet, refresh=refresh)
 
 
 def _print_overlap(*, quiet=False, json_mode=False, threshold=0.6):
     """Deterministic description-overlap report (P1-9)."""
+    from ..services.overlap import overlap_rows, render_overlap
     rows = overlap_rows(CENTRAL_DIR, threshold=threshold)
     if json_mode:
         print(json.dumps(rows, ensure_ascii=False, indent=2))
@@ -508,13 +518,15 @@ def _print_overlap(*, quiet=False, json_mode=False, threshold=0.6):
 
 
 
-_SUPPORTED_NAMES = ", ".join(p["name"] for p in PRODUCTS)
+def _usage() -> str:
+    """The full usage text, built lazily (A5: pulls config.products)."""
+    from ..config.products import PRODUCTS
 
-USAGE = f"""\
+    names = ", ".join(p["name"] for p in PRODUCTS)
+    return f"""\
 Skillshuttle - Cross-platform skill management for domestic AI agent products.
 
-Supports {len(PRODUCTS)} products: {_SUPPORTED_NAMES}
-
+Supports {len(PRODUCTS)} products: {names}
 Usage:
     skillshuttle status [skill-name]       Show installation status across products
     skillshuttle sync [skill-name]         Sync skill(s) to all products
@@ -572,7 +584,7 @@ def main(argv=None):
         argv = sys.argv[1:]
 
     if not argv:
-        print(USAGE)
+        print(_usage())
         return
 
     parser = _build_parser()
@@ -610,7 +622,7 @@ def main(argv=None):
         return
 
     if cmd is None:
-        print(USAGE)
+        print(_usage())
         return
 
     quiet = bool(getattr(args, "quiet", False))
@@ -628,7 +640,7 @@ def main(argv=None):
     handler = _HANDLERS.get(cmd)
     if handler is None:
         print(f"Unknown command: {cmd}")
-        print(USAGE)
+        print(_usage())
         rc = 2
     else:
         # `watch` never returns; handlers returning None count as success.
@@ -648,7 +660,7 @@ def _build_parser() -> argparse.ArgumentParser:
     """
     from .parsers import build_parser
 
-    return build_parser(len(PRODUCTS))
+    return build_parser()
 
 
 
@@ -704,6 +716,7 @@ def _platform_label() -> str:
 def _cmd_new(name, targets, description, description_zh, version, minimal,
              *, quiet=False, json_mode=False):
     """``skillshuttle new <name>`` body (v0.15.0, docs/v0.15.0-plan.md R1)."""
+    from ..services.scaffold import create_skill
     report = create_skill(
         name,
         targets=targets,
@@ -737,6 +750,7 @@ def _cmd_new(name, targets, description, description_zh, version, minimal,
 def _cmd_publish(name, repo, *, root=False, force=False, https=False,
                  create=False, push=False, targets=None, quiet=False):
     """``skillshuttle publish <skill> --repo owner/name`` body (v0.15.0 R2)."""
+    from ..services.publish import publish_skill
     report = publish_skill(
         name, repo,
         root=root, force=force, https=https, create=create, push=push,
@@ -1084,6 +1098,7 @@ def _dispatch_install(args: argparse.Namespace) -> int:
 
 
 def _cmd_bundle(args: argparse.Namespace) -> int:
+    from ..services.manifest import bundle_manifest
     try:
         bundle_manifest(
             output=Path(args.output) if args.output else None,
@@ -1097,6 +1112,7 @@ def _cmd_bundle(args: argparse.Namespace) -> int:
 
 
 def _cmd_get(args: argparse.Namespace) -> int:
+    from ..services.get import get_skill
     return get_skill(
         args.source,
         to_dir=args.dir,
@@ -1113,6 +1129,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         return 2
     if fix:
         return _cmd_doctor_fix(args, apply_repairs)
+    from ..services.doctor import doctor_report
     if args.json_mode:
         print(json.dumps(doctor_report(verbose=False), ensure_ascii=False, indent=2))
         return 0
@@ -1122,6 +1139,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
 def _cmd_doctor_fix(args: argparse.Namespace, apply_repairs: bool) -> int:
     """Print (and optionally execute) a repair plan derived from doctor."""
+    from ..services.doctor import doctor_report
     report = doctor_report(verbose=False)
     central = Path(report["central"]["dir"])
     # Local import keeps the sync-package test seams untouched.
@@ -1191,6 +1209,7 @@ def _cmd_rollback(args: argparse.Namespace) -> int:
 
 
 def _cmd_install_manifest(path: str, quiet: bool) -> int:
+    from ..services.manifest import install_manifest
     report = install_manifest(Path(path), verbose=not quiet)
     if not report["ok"]:
         print(f"Error: {report['error']}")
@@ -1230,10 +1249,12 @@ def _dispatch_audit(args: argparse.Namespace) -> int:
     return _print_audit(
         args.skill_name, quiet=args.quiet, json_mode=args.json_mode,
         fail_on=fail_on, gh_format=gh_format,
+        refresh=getattr(args, "refresh", False),
     )
 
 
 def _print_residency(*, quiet: bool = False, json_mode: bool = False) -> int:
+    from ..services.sync import FOOTER
     rows = residency_report(CENTRAL_DIR)
     if json_mode:
         print(json.dumps(rows, ensure_ascii=False, indent=2))
@@ -1394,7 +1415,8 @@ def _cmd_upgrade(args: argparse.Namespace) -> int:
 
 
 _HANDLERS: dict[str, Callable[[argparse.Namespace], int | None]] = {
-    "status": lambda a: _print_status(a.skill_name, quiet=a.quiet, json_mode=a.json_mode),
+    "status": lambda a: _print_status(a.skill_name, quiet=a.quiet, json_mode=a.json_mode,
+                                      refresh=getattr(a, "refresh", False)),
     "sync": lambda a: _print_sync(a.skill_name, force=a.force, quiet=a.quiet, only=a.only, gc=a.gc),
     "list": lambda a: _print_list(quiet=a.quiet, json_mode=a.json_mode),
     "install": _dispatch_install,

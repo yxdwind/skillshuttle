@@ -10,6 +10,10 @@ def add_status(sub, *, quiet, common) -> None:
         parents=[common],
     )
     p_status.add_argument("skill_name", nargs="?", default=None)
+    p_status.add_argument(
+        "--refresh", action="store_true",
+        help="Force a fresh security-audit scan, ignoring the audit cache",
+    )
 
 
 def add_sync(sub, *, quiet, common) -> None:

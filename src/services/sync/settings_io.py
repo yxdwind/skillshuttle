@@ -23,7 +23,12 @@ def _enable_in_settings(settings_path: Path, skill_name: str, verbose: bool = Tr
     missing and will be created inside its existing product directory.
 
     Returns:
-        ``"ok"``     - settings updated successfully
+        ``"ok"``        - settings updated successfully
+        ``"unchanged"`` - the skill was already enabled with the exact target
+                          state; nothing was written (A1, 2026-12-09: a full
+                          sync used to rewrite the same two settings.json
+                          files once per skill - 254 atomic writes, 47% of a
+                          steady-state sync)
         ``"locked"`` - the file is held by another process (most often the
                        product IDE is running and holds an exclusive lock on
                        settings.json). The skill link exists but is NOT
@@ -35,6 +40,12 @@ def _enable_in_settings(settings_path: Path, skill_name: str, verbose: bool = Tr
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
         else:
             settings = {}
+
+        if settings.get("skills", {}).get(skill_name) is True:
+            # A1: the write below would produce byte-identical content
+            # (setdefault + assign True onto the just-parsed dict); skip the
+            # fsync round-trip entirely.
+            return "unchanged"
 
         skills_config = settings.setdefault("skills", {})
         skills_config[skill_name] = True

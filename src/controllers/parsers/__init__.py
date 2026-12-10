@@ -15,7 +15,12 @@ from . import authoring, distribution, operations
 __all__ = ["build_parser"]
 
 
-def build_parser(product_count: int) -> argparse.ArgumentParser:
+def build_parser(product_count: int | None = None) -> argparse.ArgumentParser:
+    # A5: product_count defaults to a lazy lookup so light commands
+    # (`version`, `--help`) never import config.products just to parse args.
+    if product_count is None:
+        from ...config.products import PRODUCTS
+        product_count = len(PRODUCTS)
     # v1.0.0 rebrand: the usage line follows the entry point that actually ran
     # (``skillshuttle`` primary, ``skillshuttle`` alias); anything else - tests,
     # ``python -m agent_skill_manager``, direct script runs - shows the

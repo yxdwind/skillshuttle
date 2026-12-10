@@ -376,9 +376,10 @@ def _mk_skill_central_style(parent: Path, name: str) -> Path:
 
 class TestUsageSurface:
     def test_usage_lists_every_product(self):
-        from agent_skill_manager.controllers.cli import USAGE
+        from agent_skill_manager.controllers.cli import _usage
+        usage = _usage()
         for p in PRODUCTS:
-            assert p["name"] in USAGE, f"USAGE missing {p['name']}"
+            assert p["name"] in usage, f"USAGE missing {p['name']}"
 
 
 # ------------------------------------------------- audit P3 regressions

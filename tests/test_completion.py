@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 import pytest
-from agent_skill_manager.controllers.cli import USAGE, _build_parser
+from agent_skill_manager.controllers.cli import _build_parser, _usage
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -52,7 +52,8 @@ def test_every_command_is_in_the_completion_scripts(path):
 
 
 def test_every_command_is_in_the_usage_text():
-    missing = sorted(c for c in _commands() if f"skillshuttle {c}" not in USAGE)
+    usage = _usage()
+    missing = sorted(c for c in _commands() if f"skillshuttle {c}" not in usage)
     assert not missing, f"the usage block does not mention: {missing}"
 
 

@@ -21,6 +21,7 @@ docstring - the "every fixed bug becomes a property" pass of 2026-12-08:
   P9  documented counterexample  _dirs_equivalent is structural, not content
 """
 
+import contextlib
 import json
 import random
 from contextlib import contextmanager
@@ -330,6 +331,98 @@ class TestAtomicWrite:
             assert json.loads(target.read_text(encoding="utf-8")) == payload, case
             leftovers = [p for p in target.parent.iterdir() if p != target]
             assert leftovers == [], (case, leftovers)
+
+
+class TestSyncIdempotence:
+    """P11 - the second consecutive sync must be a no-op on disk writes.
+
+    Links: create_link is called per (skill, product) every run by design
+    (verify-then-skip inside), so the observable contract is Summary
+    conservation, not a call count. Settings: before A1 the same two
+    settings.json files were rewritten once per skill (254 atomic writes
+    per full sync, measured 2026-12-09); after A1 the second run must
+    perform **zero** atomic writes.
+    """
+
+    def _products(self, link_dir, sw_dir):
+        return [
+            {"name": "LinkProd", "short": "linkprod",
+             "macos_path": link_dir, "windows_path": link_dir,
+             "linux_path": link_dir, "sync_method": "symlink"},
+            {"name": "SwitchProd", "short": "switchprod",
+             "macos_path": sw_dir, "windows_path": sw_dir,
+             "linux_path": sw_dir, "sync_method": "symlink",
+             "settings_file": sw_dir / "settings.json",
+             "settings_mode": "skills-switch"},
+        ]
+
+    def test_p11_second_consecutive_sync_performs_zero_settings_writes(
+            self, tmp_path, monkeypatch):
+        import agent_skill_manager.services.sync.settings_io as sio
+        from agent_skill_manager.services.sync import sync_skill
+
+        base = tmp_path
+        central = base / "central"
+        skill = central / "my-skill"
+        _rand_tree(random.Random(SEED + 11), skill)
+        link_dir = base / "linkprod-dir"
+        sw_dir = base / "switchprod-dir"
+        link_dir.mkdir(parents=True)
+        sw_dir.mkdir(parents=True)
+        products = self._products(link_dir, sw_dir)
+
+        writes = {"n": 0}
+        real_write = sio._write_json_atomic
+
+        def counting_write(path, data):
+            writes["n"] += 1
+            real_write(path, data)
+
+        monkeypatch.setattr(sio, "_write_json_atomic", counting_write)
+        patches = [
+            patch("agent_skill_manager.services.sync.CENTRAL_DIR", central),
+            patch("agent_skill_manager.services.sync.PRODUCTS", products),
+            patch("agent_skill_manager.services.sync.get_product_path",
+                  side_effect=lambda p: sw_dir if p["short"] == "switchprod" else link_dir),
+        ]
+        with contextlib.ExitStack() as stack:
+            for ctx in patches:
+                stack.enter_context(ctx)
+            first = sync_skill("my-skill", verbose=False)
+            after_first = writes["n"]
+            second = sync_skill("my-skill", verbose=False)
+
+        # first run wrote the settings file once (the product is new)
+        assert after_first == 1, after_first
+        # P11 proper: the second run rewrites nothing
+        assert writes["n"] == after_first, (
+            f"second sync performed {writes['n'] - after_first} redundant "
+            f"atomic settings writes"
+        )
+        # and the observable state is unchanged between the two runs
+        assert second == first
+        settings = json.loads((sw_dir / "settings.json").read_text(encoding="utf-8"))
+        assert settings["skills"]["my-skill"] is True
+
+    def test_p11_summary_counts_are_conserved_across_runs(self, tmp_path, monkeypatch):
+        from agent_skill_manager.services.sync import sync_skill
+
+        base = tmp_path
+        central = base / "central"
+        skill = central / "my-skill"
+        _rand_tree(random.Random(SEED + 12), skill)
+        link_dir = base / "linkprod-dir"
+        sw_dir = base / "switchprod-dir"
+        link_dir.mkdir(parents=True)
+        sw_dir.mkdir(parents=True)
+        products = self._products(link_dir, sw_dir)
+        with patch("agent_skill_manager.services.sync.CENTRAL_DIR", central), \
+             patch("agent_skill_manager.services.sync.PRODUCTS", products), \
+             patch("agent_skill_manager.services.sync.get_product_path",
+                   side_effect=lambda p: sw_dir if p["short"] == "switchprod" else link_dir):
+            first = sync_skill("my-skill", verbose=False)
+            second = sync_skill("my-skill", verbose=False)
+        assert first == second
 
 
 class TestEquivalenceRelation:

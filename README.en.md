@@ -12,7 +12,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-0078D4?logo=linux&logoColor=white)](https://github.com/yxdwind/skillshuttle)
 [![License](https://img.shields.io/badge/License-MIT-22c55e?logo=opensourceinitiative&logoColor=white)](LICENSE)
-[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-555-22c55e)](tests/)
+[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-569-22c55e)](tests/)
 [![skills.sh](https://skills.sh/b/yxdwind/skillshuttle)](https://skills.sh/yxdwind/skillshuttle)
 [![Products](https://img.shields.io/badge/Products-14%20supported-8b5cf6)](#supported-products-14)
 
@@ -127,7 +127,7 @@ After installing, the `skillshuttle` command is on your PATH. To let an agent ma
 
 | Command | What it does | Details |
 |------|------|------|
-| `status` | Installation status per product (audit score column; real dirs that differ from central are surfaced up front as conflicts) | — |
+| `status` | Installation status per product (audit score column; real dirs that differ from central are surfaced up front as conflicts); `--refresh` forces a fresh audit scan | — |
 | `list` | Skills in the central repo (with audit scores) | [Security audit](#security-audit) |
 | `sync [skill]` | Sync skills to every product; `--only` picks products, `--force` overwrites conflicts (backed up first), `--gc` removes dead links, and every run ends with a summary | [How it works](#how-it-works) |
 | `watch` | Keep watching the central repo and sync every change; `--auto-adopt` pulls product-side skills into the central repo | [Core workflows](#watch--save-and-its-synced) |
@@ -140,7 +140,7 @@ After installing, the `skillshuttle` command is on your PATH. To let an agent ma
 | `rollback <skill>` | Restore the pre-update snapshot; `--list` shows what is available | — |
 | `drift [product]` | Report product-dir skills that diverge from the central repo (new / differs) | — |
 | `doctor` | Environment and repo health check (git / proxy / dead links / named drift skills / settings locks); `--fix --apply` runs only the automatic repairs | — |
-| `audit [skill]` | Static security audit; `--residency` ranks description context cost, `--overlap` ranks description overlap | [Security audit](#security-audit) |
+| `audit [skill]` | Static security audit; `--residency` ranks description context cost, `--overlap` ranks description overlap, `--refresh` ignores the result cache and rescans | [Security audit](#security-audit) |
 | `verify [skill]` | Check skills against the agentskills.io spec plus per-product frontmatter requirements; `--format github` for CI | [skills.sh ecosystem](#skillssh-ecosystem) |
 | `new <skill>` | Scaffold a new skill; `--target` pre-fills frontmatter for a product | [Extend it](#extend-it) |
 | `publish <skill>` | Gate-check a skill and publish it to a git repo; `--push` actually pushes | [skills.sh ecosystem](#skillssh-ecosystem) |
@@ -311,7 +311,7 @@ skillshuttle/
 │   ├── controllers/cli.py        # CLI commands (23 commands)
 │   ├── models/ · services/ · utils/   # data models / business logic / filesystem and event watching
 ├── completion/                   # bash / zsh / fish completion scripts
-└── tests/                        # 555 tests (39 files)
+└── tests/                        # 569 tests (41 files)
 ```
 
 ## Contributing
@@ -344,6 +344,7 @@ Thanks to everyone who has contributed to this project:
 - **`drift` scans home-directory product folders**: in permission-restricted environments (some sandboxes) the scan may be interrupted by security policy; run it in a regular terminal with the usual permissions.
 - **`publish` gate**: by default it checks **every** product that declares extra frontmatter requirements; when you only publish to some products, narrow it with `skillshuttle publish <skill> --repo owner/name --target <short> [--target ...]` so unrelated products' requirements do not block you.
 - **Audit false positives**: `audit` down-weights findings in development / test paths (`test/`, `bin/`, …) but remains a static heuristic and can produce false positives; review high-severity findings against the source.
+- **Audit results are content-cached**: conclusions are recomputed only when files change (keyed by relative path + size + mtime) and invalidated by pattern-set / audit-mode fingerprints; the cache serves reports and scores only and **never participates in conflict detection, sync or drift**. A same-size, same-mtime in-place rewrite can in theory show one extra round of stale conclusions (normal editors always bump mtime); `--refresh` or `ASKILL_AUDIT_CACHE=off` forces a rescan, and a corrupt cache file rebuilds itself.
 - **`.backups` grows unbounded**: `--force` backups land in `<central>/.backups/<timestamp>/` and are never auto-cleaned; delete them manually once you are sure you will not roll back.
 - **Conflict detection is structural**: same-name directories are compared by relative paths and file sizes, not per-file bytes — a copy that differs only in content while keeping identical paths and sizes reads as equivalent (no conflict is reported, and `--force` overwriting it produces no backup). Counterexamples and impact live in [docs/invariants.md](docs/invariants.md) (I6-R / I7a-R).
 
