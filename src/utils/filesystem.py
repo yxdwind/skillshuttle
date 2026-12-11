@@ -13,8 +13,15 @@ from pathlib import Path
 # (non-CPython interpreters) or on any error, so behaviour is unchanged.
 try:
     import _winapi
+    # getattr on purpose: typeshed exposes CreateJunction only in the win32
+    # stub branch, so a linux mypy run (CI) cannot see a direct attribute
+    # call, while Windows mypy would flag a conditional ignore as unused,
+    # and ruff 0.16.x forbids constant 2-arg getattr (B009). Resolving the
+    # function once at import time with a default satisfies all three; a
+    # missing attribute (non-CPython) simply disables the fast path.
+    _CreateJunction = getattr(_winapi, "CreateJunction", None)
 except ImportError:  # non-Windows / non-CPython: module stays None
-    _winapi = None  # type: ignore[assignment]
+    _CreateJunction = None
 
 IS_WINDOWS = platform.system() == "Windows"
 
@@ -205,14 +212,9 @@ def _create_junction(src: Path, dst: Path) -> tuple:
     any error retries once via ``cmd /c mklink`` and finally copies, so the
     returned ``(success, method, message)`` contract is unchanged.
     """
-    if _winapi is not None:
+    if _CreateJunction is not None:
         try:
-            # getattr on purpose: typeshed exposes CreateJunction only in
-            # the win32 stub branch, so a linux mypy run (CI) cannot see
-            # the attribute and a direct call would need a platform-
-            # conditional ignore. Missing attribute -> mklink fallback.
-            junction = getattr(_winapi, "CreateJunction")
-            junction(str(src), str(dst))
+            _CreateJunction(str(src), str(dst))
             return True, "junction", f"Junction created: {dst} -> {src}"
         except Exception:
             pass  # fall through to the mklink subprocess, then to copy
