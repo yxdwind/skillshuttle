@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
+import stat
 import time
 from pathlib import Path
 from typing import Any
@@ -32,7 +34,11 @@ from ..config.products import (
     PRODUCTS,
     get_all_product_dirs,
 )
-from ..utils.filesystem import is_symlink_or_junction, remove_path
+from ..utils.filesystem import (
+    _FILE_ATTRIBUTE_REPARSE_POINT,
+    is_symlink_or_junction,
+    remove_path,
+)
 from ..utils.watcher import PollingWatcher, create_watcher
 from .audit_cache import analyze_skill_dir_cached
 from .auto_adopt import TIME_BUDGET_S, adopt_one, scan_candidates
@@ -57,25 +63,71 @@ def snapshot_central() -> dict[str, tuple[float, int]]:
         Mapping of relative path -> (mtime, size). Directory entries are
         recorded too (as (mtime, -1)) so renames/empty-dir deletions are
         noticed.
+
+    A7 (2026-12-10): a manual scandir walk instead of ``rglob`` plus one
+    ``Path.stat`` plus one ``is_dir`` re-stat per entry - the directory
+    enumeration already carries the stat data on Windows and each entry is
+    touched once (measured on a 127-skill repo: ~447 ms -> ~170 ms per
+    snapshot, and the snapshot runs twice per watch event before this
+    change). Listing semantics are identical to ``rglob``: relative
+    posix paths, junctions are followed for their stat (the target's)
+    but descended like ``rglob`` does on 3.13, POSIX symlinks are
+    recorded with their target's stat and not descended, ignored
+    top-level entries are skipped, vanished entries are omitted.
     """
     snap: dict[str, tuple[float, int]] = {}
-    if not CENTRAL_DIR.exists():
+    root = str(CENTRAL_DIR)
+    if not os.path.isdir(root):
         return snap
-    for p in CENTRAL_DIR.rglob("*"):
-        rel = p.relative_to(CENTRAL_DIR).as_posix()
-        # skip internal bookkeeping files
-        first = rel.split("/", 1)[0]
-        if first in _SNAPSHOT_IGNORE:
-            continue
+
+    def rec(directory: str, rel: str) -> None:
         try:
-            st = p.stat()
-            if p.is_dir():
-                snap[rel] = (st.st_mtime, -1)
-            else:
-                snap[rel] = (st.st_mtime, st.st_size)
+            scandir_it = os.scandir(directory)
         except OSError:
-            # vanished mid-scan; omit, next poll catches the delete
-            continue
+            return
+        with scandir_it:
+            for entry in scandir_it:
+                r = f"{rel}/{entry.name}" if rel else entry.name
+                if r.split("/", 1)[0] in _SNAPSHOT_IGNORE:
+                    continue
+                try:
+                    st = entry.stat(follow_symlinks=False)
+                except OSError:
+                    continue  # vanished mid-scan; the next event catches it
+                is_symlink = stat.S_ISLNK(st.st_mode)
+                is_reparse = os.name == "nt" and bool(
+                    st.st_file_attributes & _FILE_ATTRIBUTE_REPARSE_POINT
+                )
+                if is_symlink or is_reparse:
+                    # mirror rglob's Path.stat(): record the TARGET's stat,
+                    # skip entries whose target is gone
+                    try:
+                        st = entry.stat(follow_symlinks=True)
+                    except OSError:
+                        continue
+                    is_dir = stat.S_ISDIR(st.st_mode)
+                else:
+                    is_dir = stat.S_ISDIR(st.st_mode)
+                if is_dir:
+                    # directory mtimes go through an open-handle query (like
+                    # the historical Path.stat()): Windows updates directory
+                    # metadata lazily, and scandir's cached value can shift
+                    # by ~1 ms between scans, which would read as a phantom
+                    # change (measured 2026-12-10); files are stable because
+                    # their writes are closed before the event fires.
+                    try:
+                        st = os.stat(entry.path)
+                    except OSError:
+                        continue
+                    snap[r] = (st.st_mtime, -1)
+                    if not is_symlink:
+                        # rglob on 3.13 descends junctions (Windows) but
+                        # not POSIX symlinks
+                        rec(entry.path, r)
+                else:
+                    snap[r] = (st.st_mtime, st.st_size)
+
+    rec(root, "")
     return snap
 
 
@@ -450,7 +502,9 @@ def watch_loop(
                     if on_change:
                         on_change(name)
 
-            prev = snapshot_central()  # re-snapshot: sync may touch mtimes
+            prev = curr  # A7: sync never mutates central (P10 proves it); the
+            # next loop iteration re-snapshots anyway, so a mid-sync edit is
+            # caught by its own event
 
             # Periodic self-heal, independent of whether anything changed.
             if time.monotonic() - last_reconcile >= reconcile_every:

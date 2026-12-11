@@ -64,6 +64,47 @@ class TestSnapshot:
         snap = watch_mod.snapshot_central()
         assert all(not k.startswith(".skillshuttle") for k in snap)
 
+    def test_snapshot_equivalent_to_rglob_reference(self, fake_central):
+        """A7: the scandir rewrite must list exactly what the historical
+        rglob + follow-stat implementation listed - same keys, same
+        (mtime, size) tuples, same junction/symlink descent behaviour."""
+        import os
+
+        (fake_central / "skill-a").mkdir()
+        (fake_central / "skill-a" / "SKILL.md").write_text("a", encoding="utf-8")
+        (fake_central / "skill-a" / "sub").mkdir()
+        (fake_central / "skill-a" / "sub" / "helper.py").write_text(
+            "x" * 42, encoding="utf-8")
+        (fake_central / "skill-b").mkdir()
+        (fake_central / "skill-b" / "empty-dir").mkdir()
+        (fake_central / ".askill-sources.json").write_text("{}", encoding="utf-8")
+        outside = fake_central.parent / "outside-a7"
+        outside.mkdir()
+        (outside / "deep.txt").write_text("deep", encoding="utf-8")
+        link = fake_central / "skill-a" / "junc"
+        if os.name == "nt":
+            import _winapi
+            _winapi.CreateJunction(str(outside), str(link))
+        else:
+            link.symlink_to(outside, target_is_directory=True)
+
+        snap = watch_mod.snapshot_central()
+
+        # reference: the historical rglob + follow-stat implementation
+        expected = {}
+        for p in fake_central.rglob("*"):
+            rel = p.relative_to(fake_central).as_posix()
+            if rel.split("/", 1)[0] in watch_mod._SNAPSHOT_IGNORE:
+                continue
+            try:
+                st = p.stat()
+            except OSError:
+                continue
+            expected[rel] = (
+                (st.st_mtime, -1) if p.is_dir() else (st.st_mtime, st.st_size)
+            )
+        assert snap == expected
+
 
 class TestDiff:
     def test_no_change(self, fake_central):

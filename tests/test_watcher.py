@@ -87,6 +87,26 @@ class TestNativeWatch:
         assert w.wait(_EVENT_TIMEOUT) is True
         w.close()
 
+    def test_rapid_burst_tail_is_never_lost(self, central):
+        """A7 (debounce 0.4 -> 0.15 s): ten writes 20 ms apart must leave the
+        watcher armed after the burst, and the watcher must go quiet only
+        when the writes stop - watch is level-triggered (snapshots diffed on
+        every wake), so a shorter debounce cannot lose the tail, and this
+        test pins that."""
+        w = create_watcher(central)
+        _skip_if_poll(w)
+        try:
+            for i in range(10):
+                (central / f"f{i}.txt").write_text("x" * i, encoding="utf-8")
+                time.sleep(0.02)
+            assert w.wait(_EVENT_TIMEOUT) is True
+            assert w.wait(0.05) is False  # burst consumed, quiet again
+            # a new write after the burst re-arms immediately
+            (central / "late.txt").write_text("late", encoding="utf-8")
+            assert w.wait(_EVENT_TIMEOUT) is True
+        finally:
+            w.close()
+
     def test_file_delete_detected(self, central):
         w = create_watcher(central)
         _skip_if_poll(w)

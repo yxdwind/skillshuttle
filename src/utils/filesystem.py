@@ -53,6 +53,22 @@ def is_symlink_or_junction(path: Path) -> bool:
     return path.is_symlink()
 
 
+def _link_targets(dst: Path, src: Path) -> bool:
+    """True when *dst* is an existing link whose resolved target == *src*.
+
+    The resolve comparison is exact (Windows ``PurePath`` equality is
+    case-insensitive and both sides go through the same final-path
+    canonicalisation). A dead link raises on ``resolve()`` and counts as
+    "not correct", so the recreate path below repairs it as before.
+    """
+    if not is_symlink_or_junction(dst):
+        return False
+    try:
+        return dst.resolve() == src
+    except OSError:
+        return False
+
+
 def create_link(
     src: Path,
     dst: Path,
@@ -93,6 +109,18 @@ def create_link(
 
     if not src.exists():
         return False, "error", f"Source does not exist: {src}"
+
+    # A6 (2026-12-10): a link that already points exactly at src is left
+    # untouched. The steady-state sync used to rmdir + recreate every valid
+    # junction on every run - measured 2026-12-10: _winapi.CreateJunction
+    # 1.41 s + nt.rmdir 0.40 s per full sync, the single largest cost.
+    # Skipping is semantically identical (a junction is a pointer; the
+    # content it exposes always lives in the central repo) and guarded by
+    # the P10 differential-oracle property test.
+    if _link_targets(dst, src):
+        verb = "Junction" if IS_WINDOWS else "Symlink"
+        method = "junction" if IS_WINDOWS else "symlink"
+        return (True, method, f"{verb} already correct: {dst} -> {src}")
 
     dst.parent.mkdir(parents=True, exist_ok=True)
 

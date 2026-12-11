@@ -15,7 +15,7 @@
 | 单日峰值 | 245（11-13） | 恰为 0.23/0.24/0.25 三版本发布日 → **峰值由发版自测驱动，非自然增长** |
 | skills.sh 收录 | 1 skill / 2 installs | `skills.sh/yxdwind/skillshuttle` |
 | 发版节奏 | 25 releases / 53 天 | 0.7.0 (9-21) → 0.25.0 (11-13) |
-| 产品 / 命令 / 测试 | 14 / 23 / 569 | `skillshuttle products` · `grep -c add_parser` · `pytest -q`；**本行自 2026-12-08 起由 `release.py` 数字门禁按实测改写，不再冻结在基线日期** |
+| 产品 / 命令 / 测试 | 14 / 23 / 572 | `skillshuttle products` · `grep -c add_parser` · `pytest -q`；**本行自 2026-12-08 起由 `release.py` 数字门禁按实测改写，不再冻结在基线日期** |
 | 上游国产覆盖 | npx skills 9 行；DSH 7 行 | `scripts/check_upstream_paths.py` 对 2026-11-15 快照 |
 | 上游 PR | [vercel-labs/skills#2763](https://github.com/vercel-labs/skills/pull/2763) OPEN | 5 个 agent 定义，见 `docs/upstream/` |
 

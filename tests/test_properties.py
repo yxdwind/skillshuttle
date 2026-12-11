@@ -25,6 +25,7 @@ import contextlib
 import json
 import random
 from contextlib import contextmanager
+from itertools import count
 from pathlib import Path
 from unittest.mock import patch
 
@@ -423,6 +424,154 @@ class TestSyncIdempotence:
             first = sync_skill("my-skill", verbose=False)
             second = sync_skill("my-skill", verbose=False)
         assert first == second
+
+
+class TestSyncOracle:
+    """P10 - differential oracle (A6, 2026-12-10): after random destructive
+    events (deleted links, wiped product dirs, user real dirs, central
+    edits, added/deleted skills), sync converges to the independently
+    computed expected state: every listed skill is linked in every
+    non-conflict product slot and points at the central repo, differing
+    real dirs are preserved untouched (v0.13.0 conflict protection), the
+    central repo is never modified without --force, and a second sync
+    changes nothing. This is the guard for any sync-path rewrite (the A6
+    skip-if-correct change included).
+    """
+
+    def _products(self, prod_dirs):
+        return [
+            {"name": name, "short": short,
+             "macos_path": d, "windows_path": d, "linux_path": d,
+             "sync_method": "symlink"}
+            for short, name, d in
+            (("pa", "ProdA", prod_dirs["pa"]), ("pb", "ProdB", prod_dirs["pb"]))
+        ]
+
+    def _product_state(self, pdir):
+        """Entry name -> (kind, identity) for state-level idempotence checks."""
+        out = {}
+        for entry in sorted(pdir.iterdir()):
+            if is_symlink_or_junction(entry):
+                try:
+                    target = str(entry.resolve())
+                except OSError:
+                    target = None
+                out[entry.name] = ("link", target)
+            elif entry.is_dir():
+                files = tuple(sorted(
+                    str(f.relative_to(entry))
+                    for f in entry.rglob("*") if f.is_file()
+                ))
+                out[entry.name] = ("dir", files)
+            else:
+                out[entry.name] = ("file",)
+        return out
+
+    def test_p10_sync_converges_after_random_events(self, tmp_path):
+        import shutil as _shutil
+
+        rng = random.Random(SEED + 20)
+        for case in range(12):
+            base = tmp_path / f"c{case}"
+            central = base / "central"
+            names = [f"skill-{i}" for i in range(4)]
+            for name in names:
+                _rand_tree(rng, central / name)
+            prod_dirs = {"pa": base / "pa", "pb": base / "pb"}
+            for d in prod_dirs.values():
+                d.mkdir(parents=True)
+            products = self._products(prod_dirs)
+            linked = {"pa": set(names), "pb": set(names)}
+            conflicted = {"pa": set(), "pb": set()}
+            extra_names = iter(count())
+
+            with patch("agent_skill_manager.services.sync.CENTRAL_DIR", central), \
+                 patch("agent_skill_manager.services.sync.PRODUCTS", products), \
+                 patch("agent_skill_manager.services.sync.get_product_path",
+                       side_effect=lambda p, _dirs=prod_dirs: _dirs[p["short"]]):
+                sync_skill(None, verbose=False)
+
+                for _event in range(rng.randint(1, 5)):
+                    event = rng.choice([
+                        "del-link", "del-product-dir", "real-dir-conflict",
+                        "touch-central", "add-skill", "del-skill",
+                    ])
+                    prod = rng.choice(["pa", "pb"])
+                    pdir = prod_dirs[prod]
+                    if event == "del-link":
+                        pool = sorted(linked[prod])
+                        if pool:
+                            name = rng.choice(pool)
+                            remove_path(pdir / name)
+                            linked[prod].discard(name)
+                    elif event == "del-product-dir":
+                        _shutil.rmtree(pdir)
+                        pdir.mkdir()
+                        linked[prod] = set()
+                        conflicted[prod] = set()
+                    elif event == "real-dir-conflict":
+                        pool = sorted(set(names) - conflicted[prod])
+                        if pool:
+                            name = rng.choice(pool)
+                            remove_path(pdir / name)
+                            (pdir / name).mkdir(parents=True)
+                            (pdir / name / "user-notes.md").write_text(
+                                f"user work {case}", encoding="utf-8")
+                            linked[prod].discard(name)
+                            conflicted[prod].add(name)
+                    elif event == "touch-central":
+                        if names:
+                            name = rng.choice(names)
+                            md = central / name / "SKILL.md"
+                            md.write_text(
+                                md.read_text(encoding="utf-8") + "x",
+                                encoding="utf-8")
+                    elif event == "add-skill":
+                        name = f"added-{next(extra_names)}"
+                        _rand_tree(rng, central / name)
+                        names.append(name)
+                    elif event == "del-skill" and len(names) > 1:
+                        name = rng.choice(names)
+                        _shutil.rmtree(central / name)
+                        names.remove(name)
+                        for p in ("pa", "pb"):
+                            linked[p].discard(name)
+                            conflicted[p].discard(name)
+
+                central_before = _snapshot(central)
+                sync_skill(None, verbose=False)
+                assert _snapshot(central) == central_before, (
+                    f"case {case}: sync modified the central repo"
+                )
+
+                # oracle: per product, the expected final state
+                for prod, pdir in prod_dirs.items():
+                    for name in names:
+                        entry = pdir / name
+                        if name in conflicted[prod]:
+                            assert entry.is_dir() and not is_symlink_or_junction(entry), (
+                                f"case {case}/{prod}/{name}: a preserved conflict "
+                                f"real dir was clobbered"
+                            )
+                        else:
+                            assert is_symlink_or_junction(entry), (
+                                f"case {case}/{prod}/{name}: expected a link, "
+                                f"found {entry.exists()=}"
+                            )
+                            expected = (central / name).resolve()
+                            assert entry.resolve() == expected, (
+                                f"case {case}/{prod}/{name}: link points at "
+                                f"{entry.resolve()} not {expected}"
+                            )
+                            assert (entry / "SKILL.md").exists()
+
+                # state-level idempotence: a second sync changes nothing
+                before = {p: self._product_state(prod_dirs[p]) for p in prod_dirs}
+                sync_skill(None, verbose=False)
+                after = {p: self._product_state(prod_dirs[p]) for p in prod_dirs}
+                assert after == before, (
+                    f"case {case}: the second sync moved product-side state"
+                )
 
 
 class TestEquivalenceRelation:

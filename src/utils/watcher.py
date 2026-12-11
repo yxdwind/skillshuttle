@@ -41,7 +41,7 @@ from pathlib import Path
 # Quiet period an event burst must settle into before ``wait`` reports
 # True.  Editors usually save via several syscalls (tmp file + rename);
 # without debounce a single save would wake the sync loop repeatedly.
-DEBOUNCE_S = 0.4
+DEBOUNCE_S = 0.15  # A7: editors finish an atomic save in <50 ms; 0.15 s still absorbs multi-syscall bursts (was 0.4)
 
 _DEFAULT_POLL_INTERVAL = 3.0
 

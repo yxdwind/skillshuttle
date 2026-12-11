@@ -11,7 +11,7 @@ skillshuttle watch --json       # 机器可读事件流（供管道消费）
 
 ## 工作方式
 
-- **事件驱动**：Linux 用 inotify、macOS 用 kqueue、Windows 用 ReadDirectoryChangesW，全部由标准库 ctypes / select 实现，零第三方依赖。文件一保存即刻感知，实测延迟约 0.4 秒（含去抖）。
+- **事件驱动**：Linux 用 inotify、macOS 用 kqueue、Windows 用 ReadDirectoryChangesW，全部由标准库 ctypes / select 实现，零第三方依赖。文件一保存即刻感知，实测延迟约 0.25 秒（去抖 0.15 秒 + 快照比对，2026-12-10 A7 实测）。
 - **去抖合并**：编辑器一次保存产生的多个系统调用事件合并为一次同步，只重新同步真正变化的 skill。
 - **产品侧自愈对账**：每 30 秒（随 `--interval` 放大）做一次扫描，把「中央仓库有、产品目录缺」的链接补回去——手动删掉的、同步失败丢的、比 `watch` 启动更早存在的 skill 都会被补上。产品路径上已经有任何东西（真实目录 / 活链接 / 死 junction）则不动，你的手动副本归 `skillshuttle sync --force` 管。
 - **删除也能感知**：skill 目录被删（包括中央仓库根目录被删）时，自动清理所有产品里的残留链接，杜绝死链。
