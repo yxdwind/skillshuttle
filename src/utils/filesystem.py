@@ -207,7 +207,12 @@ def _create_junction(src: Path, dst: Path) -> tuple:
     """
     if _winapi is not None:
         try:
-            _winapi.CreateJunction(str(src), str(dst))
+            # getattr on purpose: typeshed exposes CreateJunction only in
+            # the win32 stub branch, so a linux mypy run (CI) cannot see
+            # the attribute and a direct call would need a platform-
+            # conditional ignore. Missing attribute -> mklink fallback.
+            junction = getattr(_winapi, "CreateJunction")
+            junction(str(src), str(dst))
             return True, "junction", f"Junction created: {dst} -> {src}"
         except Exception:
             pass  # fall through to the mklink subprocess, then to copy

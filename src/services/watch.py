@@ -96,7 +96,7 @@ def snapshot_central() -> dict[str, tuple[float, int]]:
                     continue  # vanished mid-scan; the next event catches it
                 is_symlink = stat.S_ISLNK(st.st_mode)
                 is_reparse = os.name == "nt" and bool(
-                    st.st_file_attributes & _FILE_ATTRIBUTE_REPARSE_POINT
+                    getattr(st, "st_file_attributes", 0) & _FILE_ATTRIBUTE_REPARSE_POINT
                 )
                 if is_symlink or is_reparse:
                     # mirror rglob's Path.stat(): record the TARGET's stat,

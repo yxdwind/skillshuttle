@@ -96,7 +96,9 @@ def _scandir_link_map(target: Path) -> dict[str, bool] | None:
         except OSError:
             continue
         if os.name == "nt":
-            links[entry.name] = bool(st.st_file_attributes & _FILE_ATTRIBUTE_REPARSE_POINT)
+            links[entry.name] = bool(
+                getattr(st, "st_file_attributes", 0) & _FILE_ATTRIBUTE_REPARSE_POINT
+            )
         else:
             links[entry.name] = _stat.S_ISLNK(st.st_mode)
     return links
