@@ -7,6 +7,8 @@ anything outside the central repository.
 """
 from __future__ import annotations
 
+import sys
+
 import agent_skill_manager.services.auto_adopt as aamod
 import agent_skill_manager.services.sync.engine as engine
 import pytest
@@ -16,7 +18,6 @@ from agent_skill_manager.utils.filesystem import safe_child_path
 @pytest.mark.parametrize("name", [
     "../outside",
     "a/b",
-    "a\\b",
     "..",
     ".",
     "",
@@ -26,21 +27,30 @@ def test_safe_child_path_rejects_escaping_names(tmp_path, name):
     assert safe_child_path(tmp_path, name) is None
 
 
+def test_safe_child_path_rejects_windows_separator_on_windows(tmp_path):
+    """Backslash is a separator on Windows, a legal filename char on POSIX."""
+    if sys.platform != "nt":
+        pytest.skip("backslash is not a path separator on POSIX")
+    assert safe_child_path(tmp_path, "a\\b") is None
+
+
 @pytest.mark.parametrize("name", ["alpha", "my-skill-2", "x" * 40])
 def test_safe_child_path_accepts_plain_names(tmp_path, name):
     assert safe_child_path(tmp_path, name) == (tmp_path / name).resolve()
 
 
 def test_safe_child_path_rejects_a_link_that_escapes(tmp_path):
-    """A name resolving through a symlink outside the base is rejected."""
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    link = tmp_path / "escape"
+    """A name resolving through a symlink to a sibling of base is rejected."""
+    base = tmp_path / "base"
+    base.mkdir()
+    sibling = tmp_path / "sibling"
+    sibling.mkdir()
+    link = base / "escape"
     try:
-        link.symlink_to(outside, target_is_directory=True)
+        link.symlink_to(sibling, target_is_directory=True)
     except (OSError, NotImplementedError):
         pytest.skip("symlinks unavailable on this platform")
-    assert safe_child_path(tmp_path, "escape") is None
+    assert safe_child_path(base, "escape") is None
 
 
 def test_remove_skill_rejects_traversal_without_deleting(tmp_path, monkeypatch, capsys):
