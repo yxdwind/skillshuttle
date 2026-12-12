@@ -119,6 +119,24 @@ pip install -e .
 python -m pip install -e . --no-build-isolation
 ```
 
+### 其他安装方式
+
+```bash
+# pipx：Python CLI 的标准隔离安装（装完全局可用）
+pipx install skillshuttle
+
+# uv：装成 uv 管理的隔离工具（升级走 uv tool upgrade skillshuttle）
+uv tool install skillshuttle
+
+# 免安装试用：uvx 直接从 PyPI 拉起命令（Python 生态的 npx 对等物）
+uvx skillshuttle version
+```
+
+> **为什么没有 `npx` 安装**：skillshuttle 是 Python CLI，npm 生态装不了它；
+> Python 生态的 npx 对等物就是上面的 `uvx`。skills.sh 的 `npx skills add`
+> 安装的是给 agent 看的 SKILL.md 文件而非本 CLI，且本仓库当前未被其注册表
+> 收录。
+
 安装后 `skillshuttle` 命令全局可用。想让 agent 自己管理技能，装官方技能仓库里的 [`askill-ops`](https://github.com/yxdwind/skills)：`skillshuttle install yxdwind/skills@askill-ops`（仓库根的 `SKILL.md` 只是本工具的自述元技能，不是能力型技能）。
 
 ## 命令速查

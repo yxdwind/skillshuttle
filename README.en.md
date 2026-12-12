@@ -119,6 +119,25 @@ pip install -e .
 python -m pip install -e . --no-build-isolation
 ```
 
+### Other install methods
+
+```bash
+# pipx: the standard isolated install for Python CLIs (on PATH afterwards)
+pipx install skillshuttle
+
+# uv: install as a uv-managed isolated tool (upgrade via uv tool upgrade skillshuttle)
+uv tool install skillshuttle
+
+# Try without installing: uvx runs the command straight from PyPI
+# (the Python ecosystem's equivalent of npx)
+uvx skillshuttle version
+```
+
+> **Why there is no `npx` install**: skillshuttle is a Python CLI — the npm
+> ecosystem cannot install it; the Python equivalent of npx is `uvx` above.
+> The skills.sh `npx skills add` command installs a SKILL.md for agents to
+> read, not this CLI, and this repo is not currently in its registry.
+
 After installing, the `skillshuttle` command is on your PATH. To let an agent manage skills on its own, install [`askill-ops`](https://github.com/yxdwind/skills) from the official skills repo: `skillshuttle install yxdwind/skills@askill-ops` (the `SKILL.md` at this repo's root is only the tool's self-description, not a capability skill).
 
 ## Command Reference
