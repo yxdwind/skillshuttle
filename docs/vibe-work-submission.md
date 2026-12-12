@@ -13,14 +13,14 @@
 | 文章链接 | 发布后回填：https://juejin.cn/post/__________ |
 | AI 工具声明 | 智谱 GLM-5.2（Z.ai）结对开发，覆盖需求设计、编码、测试、CI、文档全流程 |
 | 开源协议 | MIT |
-| 当前版本 | v1.1.1 |
+| 当前版本 | v1.2.0 |
 
 ## 二、仓库就绪状态（评委点进来看到什么）
 
 - [x] README 中文（默认）+ 英文（README.en.md），顶部语言切换
 - [x] CI 徽章（GitHub Actions 三平台矩阵，绿色）
 - [x] 架构图（docs/architecture.svg）+ 终端演示图（docs/demo.svg）
-- [x] Release v1.1.1（含完整更新说明）
+- [x] Release v1.2.0（含完整更新说明）
 - [x] LICENSE（MIT, Albert）+ SECURITY.md + PRIVACY.md
 - [x] 590 个测试，`pytest tests` 可复现
 - [ ] **待办**：文章发布后，把文章链接加进 README（回填动作）

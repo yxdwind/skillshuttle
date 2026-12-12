@@ -11,6 +11,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## v1.2.0 (2026-12-12)
+
+### Feat
+
+- **release**: ship a single-file zipapp asset (install method C)
+- **perf**: third batch - link-level delta sync and watch latency
+- **perf**: first batch of the 100x plan - settings skip, audit cache, lazy imports
+- **release**: gate the metrics baseline row
+- **ux**: back up --force overwrites, surface conflicts, add sync summary
+
+### Fix
+
+- **security**: validate skill names on destructive and copy paths
+- **ci**: resolve CreateJunction at import time (ruff B009 vs mypy platform)
+- **ci**: three platform-blind spots mypy on linux could only see
+
+### Perf
+
+- **status**: enumerate product dirs once instead of statting per row
+- create junctions natively and stop re-scanning in status
+
+### Refactor
+
+- remove the two dead functions vulture found
+
+### Tests
+
+- **path-safety**: fix cross-platform assumptions in regression tests
+- **audit**: synthesise malicious fixtures at runtime
+- property suite for every historical bug fix
+
+### Docs
+
+- **readme**: the agent catalogue page is live, document the real npx command
+- **readme**: document pipx / uv tool / uvx install methods
+- **readme**: document the structural-equivalence edge
+- **readme**: document the conflict UX in both READMEs
+
 ## v1.1.1 (2026-12-06)
 
 ### Fix
