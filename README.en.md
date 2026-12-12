@@ -137,10 +137,15 @@ uvx skillshuttle version
 python skillshuttle-<version>.pyz status
 ```
 
-> **Why there is no `npx` install**: skillshuttle is a Python CLI — the npm
-> ecosystem cannot install it; the Python equivalent of npx is `uvx` above.
-> The skills.sh `npx skills add` command installs a SKILL.md for agents to
-> read, not this CLI, and this repo is not currently in its registry.
+> **npx and the agent catalogue page**: skillshuttle itself is a Python CLI — the npm
+> ecosystem cannot install it; the Python equivalent of npx is `uvx` above. The
+> agent-facing catalogue page is live: `npx skills add https://github.com/yxdwind/skillshuttle --skill skillshuttle`
+> installs this tool's self-description SKILL.md into the agent directories it detects
+> (the agent then learns about this tool and can walk the user through the pip/pipx/uv
+> install above); the CLI itself still needs pip/pipx/uv. skills.sh's security audit
+> scans the whole repository — including the malicious-sample fixtures under `tests/`
+> used as detection regressions — hence its Fail rating; the breakdown is on its
+> security page.
 
 After installing, the `skillshuttle` command is on your PATH. To let an agent manage skills on its own, install [`askill-ops`](https://github.com/yxdwind/skills) from the official skills repo: `skillshuttle install yxdwind/skills@askill-ops` (the `SKILL.md` at this repo's root is only the tool's self-description, not a capability skill).
 
