@@ -1,5 +1,5 @@
 ---
-name: agent-skill-manager
+name: skillshuttle
 description: >
   Cross-platform skill manager for 14 domestic Chinese AI agent products
   (AutoClaw2, Kimi, MiniMax Code, WorkBuddy, Trae, Trae CN, DuMate,
