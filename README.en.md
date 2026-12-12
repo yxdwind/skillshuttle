@@ -12,7 +12,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-0078D4?logo=linux&logoColor=white)](https://github.com/yxdwind/skillshuttle)
 [![License](https://img.shields.io/badge/License-MIT-22c55e?logo=opensourceinitiative&logoColor=white)](LICENSE)
-[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-572-22c55e)](tests/)
+[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-573-22c55e)](tests/)
 [![skills.sh](https://skills.sh/b/yxdwind/skillshuttle)](https://skills.sh/yxdwind/skillshuttle)
 [![Products](https://img.shields.io/badge/Products-14%20supported-8b5cf6)](#supported-products-14)
 
@@ -131,6 +131,10 @@ uv tool install skillshuttle
 # Try without installing: uvx runs the command straight from PyPI
 # (the Python ecosystem's equivalent of npx)
 uvx skillshuttle version
+
+# Machines without pip: every GitHub Release ships a single-file zipapp
+# (pure stdlib; run it with any Python >= 3.10, nothing to install)
+python skillshuttle-<version>.pyz status
 ```
 
 > **Why there is no `npx` install**: skillshuttle is a Python CLI — the npm
@@ -330,7 +334,7 @@ skillshuttle/
 │   ├── controllers/cli.py        # CLI commands (23 commands)
 │   ├── models/ · services/ · utils/   # data models / business logic / filesystem and event watching
 ├── completion/                   # bash / zsh / fish completion scripts
-└── tests/                        # 572 tests (41 files)
+└── tests/                        # 573 tests (41 files)
 ```
 
 ## Contributing

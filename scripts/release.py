@@ -63,6 +63,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import zipapp
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
@@ -754,6 +755,73 @@ def wait_for_ci(sha: str, timeout_min: int) -> None:
     raise ReleaseError(f"CI did not report success within {timeout_min} minutes")
 
 
+def build_zipapp(out_dir: Path, version: str) -> Path:
+    """Build the single-file ``skillshuttle-<version>.pyz`` release asset.
+
+    The package is pure stdlib, so a plain zipapp runs on any Python >= 3.10
+    with ``python skillshuttle.pyz <command>`` - the install method for
+    machines without pip (attached to every GitHub Release since
+    2026-12-12). Notes on the two non-obvious bits:
+
+    * ``__pycache__`` trees are dropped: their bytecode is tied to the
+      building interpreter and would shadow the source on others;
+    * the bundled completion scripts are data files inside the zip - they
+      are shipped for completeness, and no command reads them at runtime
+      (COMPLETION_DIR has no consumer outside its own module).
+    """
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    staging = out / "zipapp-staging"
+    if staging.exists():
+        shutil.rmtree(staging)
+    pkg = staging / "agent_skill_manager"
+    pkg.mkdir(parents=True)
+    # the on-disk layout maps agent_skill_manager = "src" (pyproject
+    # package-dir): the package root IS src/, and completion is the one
+    # sub-package that lives outside it (src/agent_skill_manager/completion)
+    for entry in (REPO / "src").iterdir():
+        if entry.name in ("agent_skill_manager", "__pycache__"):
+            continue
+        if entry.is_dir():
+            shutil.copytree(entry, pkg / entry.name)
+        else:
+            shutil.copy2(entry, pkg / entry.name)
+    shutil.copytree(
+        REPO / "src" / "agent_skill_manager" / "completion",
+        pkg / "completion", dirs_exist_ok=True,
+    )
+    for cache in list(staging.rglob("__pycache__")):
+        shutil.rmtree(cache, ignore_errors=True)
+    (staging / "__main__.py").write_text(
+        "import sys\n"
+        "from agent_skill_manager.controllers.cli import main\n"
+        "sys.exit(main())\n",
+        encoding="utf-8", newline="\n",
+    )
+    target = out / f"skillshuttle-{version}.pyz"
+    zipapp.create_archive(
+        staging, target=str(target),
+        interpreter="/usr/bin/env python3", compressed=True,
+    )
+    shutil.rmtree(staging, ignore_errors=True)
+    if not target.exists():
+        raise ReleaseError(f"zipapp build produced no file: {target}")
+    return target
+
+
+def smoke_zipapp(pyz: Path) -> None:
+    """Run ``version`` through the built zipapp with the current interpreter."""
+    result = subprocess.run(
+        [sys.executable, str(pyz), "version"],
+        cwd=str(REPO), capture_output=True, text=True,
+        encoding="utf-8", errors="replace", timeout=120,
+    )
+    if result.returncode != 0 or "skillshuttle v" not in result.stdout:
+        raise ReleaseError(
+            f"zipapp smoke check failed:\n{result.stdout[-500:]}\n{result.stderr[-500:]}")
+    print(f"    zipapp smoke: {result.stdout.strip()}")
+
+
 def wait_for_release_workflow(tag: str, timeout_min: int) -> None:
     if not gh_available():
         raise ReleaseError("the 'gh' CLI is required to watch the release workflow")
@@ -1007,13 +1075,20 @@ def resume_release(args: argparse.Namespace, runner: Runner) -> int:
             ["gh", "release", "view", tag], cwd=str(REPO),
             capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
+        pyz = build_zipapp(work, version)
+        smoke_zipapp(pyz)
         if existing.returncode == 0:
             print("  the GitHub Release already exists")
+            subprocess.run(
+                ["gh", "release", "upload", tag, str(pyz), "--clobber"],
+                cwd=str(REPO), check=True, capture_output=True, text=True,
+            )
+            print(f"  uploaded {pyz.name}")
         else:
             subprocess.run(
                 ["gh", "release", "create", tag, "--title",
                  release_title(section, version),
-                 "--notes-file", str(notes_path), "--verify-tag"],
+                 "--notes-file", str(notes_path), "--verify-tag", str(pyz)],
                 cwd=str(REPO), check=True, capture_output=True, text=True,
             )
             print("  created")
@@ -1181,9 +1256,11 @@ def main(argv: list[str] | None = None) -> int:
                  else render_release_notes(section, facts, version))
         notes_path = work / "release-notes.md"
         notes_path.write_text(notes, encoding="utf-8", newline="")
+        pyz = build_zipapp(work, version)
+        smoke_zipapp(pyz)
         subprocess.run(
             ["gh", "release", "create", tag, "--title", release_title(section, version),
-             "--notes-file", str(notes_path), "--verify-tag"],
+             "--notes-file", str(notes_path), "--verify-tag", str(pyz)],
             cwd=str(REPO), check=True, capture_output=True, text=True,
         )
 

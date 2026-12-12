@@ -12,7 +12,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-0078D4?logo=linux&logoColor=white)](https://github.com/yxdwind/skillshuttle)
 [![License](https://img.shields.io/badge/License-MIT-22c55e?logo=opensourceinitiative&logoColor=white)](LICENSE)
-[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-572-22c55e)](tests/)
+[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-573-22c55e)](tests/)
 [![skills.sh](https://skills.sh/b/yxdwind/skillshuttle)](https://skills.sh/yxdwind/skillshuttle)
 [![Products](https://img.shields.io/badge/Products-14%20supported-8b5cf6)](#支持的产品14-个)
 
@@ -130,6 +130,10 @@ uv tool install skillshuttle
 
 # 免安装试用：uvx 直接从 PyPI 拉起命令（Python 生态的 npx 对等物）
 uvx skillshuttle version
+
+# 无 pip 的机器：每个 GitHub Release 都附带单文件 zipapp（纯标准库，
+# 任意 Python >= 3.10 直接运行，无需安装）
+python skillshuttle-<version>.pyz status
 ```
 
 > **为什么没有 `npx` 安装**：skillshuttle 是 Python CLI，npm 生态装不了它；
@@ -329,7 +333,7 @@ skillshuttle/
 │   ├── controllers/cli.py        # CLI 命令（23 commands）
 │   ├── models/ · services/ · utils/   # 数据模型 / 业务逻辑 / 文件系统与事件监听
 ├── completion/                   # bash / zsh / fish 补全脚本
-└── tests/                        # 572 个测试（41 个文件）
+└── tests/                        # 573 个测试（41 个文件）
 ```
 
 ## 贡献

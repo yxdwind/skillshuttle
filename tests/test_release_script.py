@@ -42,6 +42,19 @@ def test_runner_pins_pytest_for_the_numbers_gate():
     assert fallback.command("pytest") == [_sys.executable, "-m", "pytest"]
 
 
+def test_build_zipapp_runs_the_cli(tmp_path):
+    """The .pyz release asset (C, 2026-12-12) runs the CLI from a bare zip:
+    pure stdlib, no pip, no editable install shadowing (the zipapp's own
+    agent_skill_manager takes precedence on sys.path)."""
+    pyz = rel.build_zipapp(tmp_path, "9.9.9-test")
+    assert pyz.name == "skillshuttle-9.9.9-test.pyz"
+    out = subprocess.run(
+        [sys.executable, str(pyz), "version"],
+        cwd=str(REPO), capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr
+    assert "skillshuttle v" in out.stdout
+
+
 def test_parse_conventional_splits_type_scope_and_subject():
     assert rel.parse_conventional("feat(auto-adopt): opt-in import") == (
         "feat", "auto-adopt", "opt-in import")
