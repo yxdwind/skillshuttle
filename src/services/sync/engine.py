@@ -30,6 +30,7 @@ from ...utils.filesystem import (
     create_link,
     is_symlink_or_junction,
     remove_path,
+    safe_child_path,
 )
 from ..inventory import list_skills as _enumerate_skills
 from .settings_io import _disable_in_settings, _enable_in_settings
@@ -659,7 +660,15 @@ def remove_skill(skill_name: str, verbose: bool = True) -> list[str]:
     Returns:
         List of locations where the skill was removed.
     """
-    skill_dir = _pkg.CENTRAL_DIR / skill_name
+    # Path-safety gate (Socket audit, 2026-12-12): skill_name comes from the
+    # CLI. Joining it blindly would let "../..." target any directory the
+    # user can write. A skill name is one path component - reject anything
+    # else before any path is built or deleted.
+    skill_dir = safe_child_path(_pkg.CENTRAL_DIR, skill_name)
+    if skill_dir is None:
+        if verbose:
+            print(f"Invalid skill name (must be a single path component): {skill_name!r}")
+        return []
     if not skill_dir.exists():
         if verbose:
             print(f"Skill not found in central repo: {skill_name}")
@@ -675,14 +684,14 @@ def remove_skill(skill_name: str, verbose: bool = True) -> list[str]:
         if target is None:
             continue
 
-        link_path = target / skill_name
-        if link_path.exists() or link_path.is_symlink():
+        link_path = safe_child_path(target, skill_name)
+        if link_path is not None and (link_path.exists() or link_path.is_symlink()):
             remove_path(link_path)
             removed.append(p["short"])
 
         for d in get_all_product_dirs(p)[1:]:
-            link_path = d / skill_name
-            if link_path.exists() or link_path.is_symlink():
+            link_path = safe_child_path(d, skill_name)
+            if link_path is not None and (link_path.exists() or link_path.is_symlink()):
                 remove_path(link_path)
                 removed.append(f"{p['short']}-alt")
 

@@ -265,6 +265,38 @@ def copy_skill(src: Path, dst: Path) -> None:
     shutil.copytree(src, dst)
 
 
+def safe_child_path(base: Path, name: str) -> Path | None:
+    """Join *name* under *base*, or return None if it could escape *base*.
+
+    Skill names arrive from CLI arguments, candidate dicts and the adoption
+    ledger. They must never be joined blindly into a path that is later
+    deleted or copied to: ``../x``, ``a/b``, an absolute path or a Windows
+    drive/UNC name would all escape the central repository. This check is
+    deliberately strict - a skill name is one path component, nothing more.
+
+    The returned path is resolved (``strict=False`` so a not-yet-created
+    destination still works) and verified to be a direct child of the
+    resolved *base*. Symlinks in *base* are followed on both sides, so a base
+    that is itself a junction is handled consistently.
+    """
+    base = Path(base)
+    if not name or name in (".", ".."):
+        return None
+    candidate = Path(name)
+    if candidate.is_absolute() or candidate.name != name or candidate.drive or candidate.root:
+        return None
+    if os.sep in name or (os.altsep and os.altsep in name):
+        return None
+    try:
+        resolved = (base / name).resolve()
+        root = base.resolve()
+    except (OSError, RuntimeError):
+        return None
+    if resolved.parent != root:
+        return None
+    return resolved
+
+
 def remove_path(path: Path) -> None:
     """Remove a path whether it's a symlink, junction, directory, or file.
 

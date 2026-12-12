@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from ..config.products import CENTRAL_DIR, PRODUCTS, get_all_product_dirs
-from ..utils.filesystem import is_symlink_or_junction, remove_path
+from ..utils.filesystem import is_symlink_or_junction, remove_path, safe_child_path
 from .inventory import list_skills
 
 __all__ = [
@@ -144,13 +144,29 @@ def adopt_one(
     """Copy one candidate into the central repo and record its provenance."""
     name = candidate["name"]
     base = _base(central)
-    dest = base / name
+    # Path-safety gate (Socket audit, 2026-12-12): both the destination name
+    # and the recorded source path come from scanner output / the ledger.
+    # A crafted name must not copy outside the central repo.
+    dest = safe_child_path(base, name)
+    if dest is None:
+        return {"name": name, "status": "failed", "reason": "unsafe skill name"}
     if dest.exists():
         return {"name": name, "status": "skipped", "reason": "already-central"}
 
+    source = Path(candidate["source_path"])
+    # copytree follows nested symlinks by default: a link inside the source
+    # could copy files from outside the candidate tree into the central repo.
+    # Only adopt trees whose every entry is a real file or directory.
+    nested_links = [
+        p for p in source.rglob("*") if is_symlink_or_junction(p)
+    ] if source.exists() else []
+    if nested_links:
+        return {"name": name, "status": "failed",
+                "reason": f"source contains {len(nested_links)} nested link(s)"}
+
     base.mkdir(parents=True, exist_ok=True)
     try:
-        shutil.copytree(Path(candidate["source_path"]), dest)
+        shutil.copytree(source, dest, symlinks=True)
     except OSError as exc:
         return {"name": name, "status": "failed", "reason": str(exc)}
 
@@ -178,6 +194,11 @@ def undo_plan(
     entry = load_audit(base)["entries"].get(skill_name)
     if entry is None:
         return None
+    # The ledger is user-editable. Validate the name before it reaches any
+    # deletion path - an edited ledger must not turn undo into arbitrary rmtree.
+    central_path = safe_child_path(base, skill_name)
+    if central_path is None:
+        return None
     sources = products if products is not None else PRODUCTS
     links: list[str] = []
     for product in sources:
@@ -186,14 +207,14 @@ def undo_plan(
         for directory in get_all_product_dirs(product):
             if not directory:
                 continue
-            candidate = Path(directory) / skill_name
+            candidate = safe_child_path(directory, skill_name)
             # Only links are cleaned. A real directory - including the source
             # product's own copy - is always left untouched.
-            if candidate.exists() and is_symlink_or_junction(candidate):
+            if candidate is not None and candidate.exists() and is_symlink_or_junction(candidate):
                 links.append(str(candidate))
     return {
         "name": skill_name,
-        "central_path": str(base / skill_name),
+        "central_path": str(central_path),
         "source_path": entry.get("source_path", ""),
         "product_short": entry.get("product_short", "?"),
         "product_links": links,
