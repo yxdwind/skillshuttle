@@ -1,4 +1,0 @@
----
-name: exe-payload
----
-# Tool
