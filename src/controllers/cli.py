@@ -1,4 +1,4 @@
-"""CLI entry point for agent-skill-manager."""
+"""CLI entry point for skillshuttle."""
 
 import argparse
 import json

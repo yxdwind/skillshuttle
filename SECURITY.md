@@ -2,7 +2,7 @@
 
 ## 支持的版本
 
-agent-skill-manager 是一个小型的 GitHub 开源项目。安全修复只针对最新代码（`master` 分支），以及已发布的最新 GitHub Release。旧版本快照不受支持，请及时升级。
+skillshuttle 是一个小型的 GitHub 开源项目。安全修复只针对最新代码（`master` 分支），以及已发布的最新 GitHub Release。旧版本快照不受支持，请及时升级。
 
 ## 私下报告漏洞
 

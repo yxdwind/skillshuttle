@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Fix
+
+- **cli**: the status/audit report footer, the CLI entry docstring and SECURITY.md now say `skillshuttle` instead of the stale `agent-skill-manager` name
+
 ## v1.2.0 (2026-12-12)
 
 ### Feat
