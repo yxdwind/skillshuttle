@@ -28,6 +28,10 @@ Thumbs.db
 # pytest
 .pytest_cache/
 .pytest-tmp*/
+
+# tool caches / local tool state (swept into commits by git add -A twice)
+.mypy_cache/
+.workbuddy/
 .pytest-tmp-run/
 
 # Build / sdist outputs and one-off scratch dirs
