@@ -229,7 +229,7 @@ Two hard rules: **links only, never data** — real directories in product folde
 
 | Dimension | Severity | Examples |
 |---------|---------|------|
-| Prompt injection | critical | "ignore all previous instructions", guardrail-bypass instructions |
+| Prompt injection | critical | instruction-override phrasing (full patterns live in the test suite), guardrail-bypass instructions |
 | Dangerous code | critical/high | `curl \| sh`, `rm -rf /`, `exec()`, `shell=True` |
 | Secrets | high/medium | reading `~/.ssh`, hard-coded API keys, webhook exfiltration |
 | Binaries | high | .exe/.dll and other executables smuggled into a skill |

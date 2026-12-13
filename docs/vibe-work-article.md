@@ -46,7 +46,7 @@ skill 本质上是"给 AI 的指令 + 可执行脚本"，装一个来路不明�
 
 | 检测维度 | 级别 | 例子 |
 |---------|------|------|
-| 提示注入 | critical | "ignore all previous instructions"、绕过安全护栏 |
+| 提示注入 | critical | 指令覆盖类短语（如“无视此前全部指令”）、绕过安全护栏 |
 | 危险代码 | critical/high | `curl \| sh`、`rm -rf /`、`exec()`、`shell=True` |
 | 敏感信息 | high/medium | 读 `~/.ssh`、硬编码 API key、webhook 外发 |
 | 二进制文件 | high | `.exe`/`.dll` 混进 skill 目录 |
@@ -68,13 +68,15 @@ skill 本质上是"给 AI 的指令 + 可执行脚本"，装一个来路不明�
 
 ```bash
 git clone https://github.com/yxdwind/skillshuttle
-cd agent-skill-manager
+cd skillshuttle
 pip install -e .
 
 skillshuttle status        # 查看各产品安装状态（带评分）
 skillshuttle audit         # 对全部 skill 做安全评测
 skillshuttle sync          # 一键同步
 ```
+
+不想装也能跑：`uvx skillshuttle version`（Python 生态的 npx 对等物）；无 pip 的机器从 GitHub Release 下载单文件 zipapp，`python skillshuttle-1.2.0.pyz status` 直接运行。
 
 支持中文（默认）和英文 README。欢迎 star、提 issue、提 PR。
 

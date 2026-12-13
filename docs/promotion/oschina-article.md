@@ -40,10 +40,17 @@ skill 本质是"给 AI 的提示词 + 可执行脚本"，跨工具复用放大�
 
 实测对我自己中央仓库的 29 个 skill 打分：最高 100/A，最低 42/F——那个 F 级 skill 里有一个读取 `~/.ssh/id_rsa` 的脚本。
 
+### v1.2.0：三批性能实测（每处都有同机 A/B 数字）
+
+- 全量 sync：3.2s → 1.9s——过去每轮都把已正确的 1646 个 junction 删掉重建（CreateJunction 1.41s + rmdir 0.4s）；现在目标已正确则零操作，语义与输出不变
+- status --json：4.0s → 1.8s——产品目录一次 scandir（stat 数据来自枚举本身）+ 审计结果按内容指纹缓存（文件没变就不重扫），进程内 get_status 8 倍
+- watch 保存→同步：1.3s → 0.23s——debounce 0.4→0.15s、快照 scandir 化（447→85ms）、砍掉重复快照
+- 审计的恶意样本夹具改为运行时合成：仓库里不再有攻击模式纯文本，检测能力由测试内建（P10 差分 oracle 同批落地）
+
 ### 工程实践
 
 - GitHub Actions 三平台矩阵（ubuntu/windows/macOS × Python 3.10/3.13），590 个测试
-- PyPI：`pip install skillshuttle`
+- PyPI：`pip install skillshuttle`；也支持 `pipx` / `uv tool` / `uvx`（免安装直跑），无 pip 机器可用 GitHub Release 附带的单文件 zipapp（纯标准库）
 - 与智谱 GLM-5.2 结对开发：AI 负责实现与测试用例生成，人负责需求收敛、跨文档一致性（架构图/README/代码三方同步是 AI 最容易漏的）与验收
 
 ### 链接

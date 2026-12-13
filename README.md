@@ -220,7 +220,7 @@ skillshuttle uninstall             # 打印计划 → 确认 → 执行
 
 | 检测维度 | 严重级别 | 示例 |
 |---------|---------|------|
-| 提示注入 | critical | "ignore all previous instructions"、绕过安全护栏指令 |
+| 提示注入 | critical | 指令覆盖类短语（如“无视此前全部指令”，完整模式见测试套件）、绕过安全护栏指令 |
 | 危险代码 | critical/high | `curl \| sh`、`rm -rf /`、`exec()`、`shell=True` |
 | 敏感信息 | high/medium | 读取 `~/.ssh`、硬编码 API key、webhook 外发 |
 | 二进制文件 | high | .exe/.dll 等可执行文件混入 skill |

@@ -15,7 +15,7 @@
 
 给三层解法：
 1. 手动：遵循 `~/.agents/skills/` 通用约定（部分工具原生扫描）
-2. 工具：自荐 agent-skill-manager（PyPI 包名 `skillshuttle`，命令 `skillshuttle`；中央仓库 + junction 分发 + audit 评分），给安装命令和一个使用场景
+2. 工具：自荐 agent-skill-manager（PyPI 包名 `skillshuttle`，命令 `skillshuttle`；中央仓库 + junction 分发 + audit 评分），给安装命令（`pip install skillshuttle`，也有 pipx/uvx/单文件 zipapp）和一个使用场景
 3. 习惯：把 skill 当代码管理（git 版本化、写清 description 触发条件）
 
 结尾：附仓库链接 + "亲测管理 29 个 skill"。

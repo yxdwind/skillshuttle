@@ -25,11 +25,13 @@
 
 ```bash
 pip install skillshuttle        # v1.0.0 起包名/仓库/命令统一（skillshuttle 为别名）
+pipx install skillshuttle       # 或 pipx 隔离安装
+uvx skillshuttle version        # 免安装试用（Python 生态的 npx 对等物）
 # 或者装开发版：
 git clone https://github.com/yxdwind/skillshuttle && cd skillshuttle && pip install -e .
 ```
 
-项目与智谱 GLM-5.2 结对开发，GitHub Actions 三平台 CI，590 个测试，MIT 开源。
+项目与智谱 GLM-5.2 结对开发，GitHub Actions 三平台 CI，590 个测试，MIT 开源。v1.2.0 实测：全量同步 3.2→1.9 秒、watch 保存→同步 0.23 秒；无 pip 的机器可用 GitHub Release 附带的单文件 zipapp。
 
 仓库：**https://github.com/yxdwind/skillshuttle**
 
