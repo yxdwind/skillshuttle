@@ -70,7 +70,7 @@ def main() -> int:
         # 1. wheel (same artifact PyPI serves)
         print("[1/4] building the wheel")
         _run(["uv", "build", "--wheel", "--out-dir", str(wheel_dir)])
-        wheel = sorted(wheel_dir.glob("skillshuttle-*.whl"))[-1]
+        wheel = max(wheel_dir.glob("skillshuttle-*.whl"))
 
         # 2. isolated build venv: wheel + pyinstaller, nothing else
         print("[2/4] creating the isolated build venv")
