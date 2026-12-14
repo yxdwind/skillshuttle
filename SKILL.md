@@ -19,6 +19,8 @@ Cross-platform (macOS / Windows / Linux) skill sync for 14 domestic AI agent pro
 ```bash
 # Install (from PyPI; use `pip install -e .` for development)
 pip install skillshuttle
+# No pip on the machine? `uvx skillshuttle version` (needs uv), or grab the
+# single-file zipapp / native binary from GitHub Releases - nothing to install.
 
 # Check status across all products
 skillshuttle status

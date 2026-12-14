@@ -1,0 +1,61 @@
+name: Native binaries
+
+# Builds the no-Python single-file binaries (skillshuttle-<ver>-<platform>)
+# and attaches them to the GitHub Release. Fires when the release is
+# published by the local release flow (scripts/release.py, step 8/8), so
+# the .pyz asset is already attached and there is no create/upload race:
+# `gh release upload` appends to the existing release.
+#
+# The build itself is verified locally on Windows (scripts/build_native.py);
+# this workflow repeats it for macOS/Linux runners.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Native binary (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, plat: windows, ext: .exe }
+          - { os: macos-latest, plat: macos, ext: "" }
+          - { os: ubuntu-latest, plat: linux, ext: "" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install package + pyinstaller
+        run: |
+          pip install --quiet .
+          pip install --quiet pyinstaller
+
+      - name: Build the single-file binary
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          pyinstaller --onefile --clean --noconfirm \
+            --name "skillshuttle-${VERSION}-${{ matrix.plat }}" \
+            --distpath dist --workpath build/pyi-work --specpath build/pyi-spec \
+            scripts/launcher_native.py
+          ls -la dist
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh release upload "$GITHUB_REF_NAME" \
+            "dist/skillshuttle-${VERSION}-${{ matrix.plat }}${{ matrix.ext }}" \
+            --clobber --repo "$GITHUB_REPOSITORY"

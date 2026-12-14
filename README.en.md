@@ -135,6 +135,10 @@ uvx skillshuttle version
 # Machines without pip: every GitHub Release ships a single-file zipapp
 # (pure stdlib; run it with any Python >= 3.10, nothing to install)
 python skillshuttle-<version>.pyz status
+
+# Machines without Python at all: each GitHub Release also ships native
+# single-file binaries (~7MB, runtime embedded - just run, nothing to install)
+skillshuttle-<version>-windows.exe status      # Windows (macOS/Linux same name, no suffix)
 ```
 
 > **npx and the agent catalogue page**: skillshuttle itself is a Python CLI — the npm

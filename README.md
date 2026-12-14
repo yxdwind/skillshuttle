@@ -134,6 +134,10 @@ uvx skillshuttle version
 # 无 pip 的机器：每个 GitHub Release 都附带单文件 zipapp（纯标准库，
 # 任意 Python >= 3.10 直接运行，无需安装）
 python skillshuttle-<version>.pyz status
+
+# 连 Python 都没有的机器：Release 页下载对应平台的原生单文件（约 7MB，
+# 内嵌运行时，双击/直接运行，无需安装）
+skillshuttle-<version>-windows.exe status      # Windows（macOS/Linux 同名无后缀）
 ```
 
 > **npx 与 agent 收录页**：skillshuttle 本体是 Python CLI（npm 装不了；Python 生态的 npx 对等物是上面的 `uvx`）。面向 agent 的收录页已上线：`npx skills add https://github.com/yxdwind/skillshuttle --skill skillshuttle` 会把本工具的自述 SKILL.md 装进检测到的 agent 目录（agent 由此得知本工具并引导完成上面的 pip/pipx/uv 安装）；CLI 本体仍需 pip/pipx/uv。skills.sh 的安全审计会扫描整个仓库——包括 `tests/` 下用作检测回归的恶意样本夹具——因此显示 Fail；构成明细见其安全页。
