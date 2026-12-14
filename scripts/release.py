@@ -794,6 +794,13 @@ def build_zipapp(out_dir: Path, version: str) -> Path:
         shutil.rmtree(cache, ignore_errors=True)
     (staging / "__main__.py").write_text(
         "import sys\n"
+        "# bare consoles (no PYTHONUTF8) default to a legacy codec: force\n"
+        "# UTF-8 or non-ASCII output dies on GBK codepages (A/C, 2026-12-13)\n"
+        "try:\n"
+        "    sys.stdout.reconfigure(encoding='utf-8', errors='replace')\n"
+        "    sys.stderr.reconfigure(encoding='utf-8', errors='replace')\n"
+        "except Exception:\n"
+        "    pass\n"
         "from agent_skill_manager.controllers.cli import main\n"
         "sys.exit(main())\n",
         encoding="utf-8", newline="\n",
