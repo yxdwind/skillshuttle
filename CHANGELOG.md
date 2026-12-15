@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **release**: `gh_available` now requires an *authenticated* gh CLI - an installed but logged-out gh passed the old `which`-only check and the CI wait spun silently to the timeout (bit twice on 2026-12-15, including `--resume`). Both the CI and release-workflow waits now fall back to the public Actions API when gh is unusable (60 req/h anonymous cadence, rate-limit back-off)
 - **web**: the write token is compared with `secrets.compare_digest` over encoded bytes (constant-time, and odd header values are a 403 instead of a potential 500)
 - **web**: the dashboard rejects requests whose `Host` or `Origin` header does not name the loopback server - a DNS-rebinding page can no longer read the status matrix or audit scores (writes were already token-gated; this closes the read side)
+- **ci**: a `Self-heal` workflow reruns a failed macOS job exactly once when it died with zero executed steps (the hosted-runner queue-kill signature seen four times on 2026-12-15); the `run_attempt == 1` guard makes loops impossible, and genuine failures - macOS jobs that actually ran - are left alone
 
 ### Test
 
