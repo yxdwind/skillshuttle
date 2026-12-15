@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Feat
+
+- **web**: `skillshuttle web` — a local web dashboard on 127.0.0.1: the full skill × product status matrix with per-state chips, conflict attention box, per-skill audit scores, SSE live refresh and a dark agent theme
+- **web**: write operations gated by a per-launch token URL — sync (plain or force-with-backup) / adopt / remove with double confirmation, a write audit log in the tool-state dir and `--read-only` to disable writes entirely
+
 ### Fix
 
 - **cli**: the status/audit report footer, the CLI entry docstring and SECURITY.md now say `skillshuttle` instead of the stale `agent-skill-manager` name
