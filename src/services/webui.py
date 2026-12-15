@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import secrets
 import threading
 import time
 import webbrowser
@@ -29,7 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from .audit_cache import analyze_skill_dir_cached
+from .audit_cache import _cache_dir, analyze_skill_dir_cached
 
 API_PREFIX = "/api/"
 _STATUS_TTL_S = 1.0  # cache window so concurrent frontend polls share one scan
@@ -125,6 +126,33 @@ def build_overview_payload() -> dict[str, Any]:
     return {"summary": status["summary"], "conflicts": status["conflicts"]}
 
 
+def _write_log(action: str, detail: str) -> None:
+    """Append one line per GUI write action to the tool-state dir.
+
+    Lives in %LOCALAPPDATA% (NOT the central repo): a growing log under the
+    central tree would pollute ``watch``'s central snapshot and fire a fake
+    "changed" event on every write. Deviation from the plan doc noted in the
+    commit message.
+    """
+    try:
+        log_dir = _cache_dir().parent
+        log_dir.mkdir(parents=True, exist_ok=True)
+        line = f"{time.strftime('%Y-%m-%dT%H:%M:%S')}\t{action}\t{detail}\n"
+        with open(log_dir / "gui-actions.log", "a", encoding="utf-8") as f:
+            f.write(line)
+    except OSError:
+        pass  # the log is best-effort; never block the action itself
+
+
+def _summary_counts(results: dict[str, list[tuple[str, bool, str]]]) -> dict[str, int]:
+    """Same buckets as the CLI's end-of-run Summary (skipped = pack/no-build,
+    NOT an error) - one counting rule for both surfaces."""
+    from .sync.engine import _classify_counts
+
+    flat = [row for rows in results.values() for row in rows]
+    return _classify_counts(flat)
+
+
 _PAGE = """<!doctype html>
 <html lang="zh">
 <head>
@@ -169,16 +197,25 @@ td.skill { font-weight: 600; white-space: nowrap; }
 .score.D, .score.F { color: #ef6a6a; }
 .conflict-box { background: #24150f; border: 1px solid #6b3a1c; color: #f2b457;
                 border-radius: 10px; padding: 12px 16px; margin-bottom: 18px; }
-#updated { color: #6c7ba0; font-size: 12px; }
+.conflict-box button { margin-left: 8px; }
+button { background: #14243a; color: #dbe4f3; border: 1px solid #1d2a44;
+         border-radius: 8px; padding: 6px 14px; font: inherit; cursor: pointer; }
+button:hover { background: #1d2a44; }
+button.danger { background: #3a1c14; border-color: #6b3a1c; color: #f2b457; }
+button:disabled { opacity: 0.45; cursor: wait; }
+.rowbtn { padding: 1px 8px; font-size: 11px; margin-right: 4px; }
+#msg { font-size: 12px; color: #f2b457; }
+#updated, #pollstate { color: #6c7ba0; font-size: 12px; }
 .badge { background: #14243a; color: #7aa7e0; border-radius: 999px;
          padding: 2px 10px; font-size: 11px; }
+.badge.ro { background: #1a2030; color: #55627d; }
 </style>
 </head>
 <body>
 <header>
   <h1>skillshuttle</h1>
-  <span class="meta">v<span id="ver">?</span> · 14 products · read-only dashboard</span>
-  <span class="badge">MVP</span>
+  <span class="meta">v<span id="ver">?</span> · <span id="pcount">?</span> products · dashboard</span>
+  <span class="badge" id="modebadge">…</span>
   <span style="margin-left:auto" id="updated"></span>
 </header>
 <main>
@@ -192,16 +229,71 @@ td.skill { font-weight: 600; white-space: nowrap; }
       <option value="conflict">conflict</option>
       <option value="missing">missing</option>
     </select>
+    <button id="syncall" hidden>Sync all</button>
+    <span id="msg"></span>
     <span id="pollstate"></span>
   </div>
   <table id="matrix"><thead><tr><th>skill</th><th>score</th><th id="prodhead"></th></tr></thead>
   <tbody></tbody></table>
 </main>
 <script>
-const TOKEN = "__TOKEN__";
-let data = null, timer = null;
+const TOKEN = new URLSearchParams(location.search).get("token") || "";
+let WRITES = false;
+let data = null;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function api(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {
+    "Content-Type": "application/json", "X-Skillshuttle-Token": TOKEN},
+    body: JSON.stringify(body)});
+  return {code: r.status, data: await r.json().catch(() => ({}))};
+}
+function msg(text) { $("#msg").textContent = text; }
+function busy(on) {
+  document.querySelectorAll("button").forEach(b => b.disabled = on);
+}
+
+async function syncAll(force) {
+  const what = force ? "Sync ALL skills, OVERWRITING conflicting copies (each old copy is backed up first)?" :
+    "Sync ALL skills to every product?";
+  if (!confirm(what)) return;
+  busy(true); msg("syncing…");
+  try {
+    const r = await api("/api/sync", {skill: null, confirm: "all", force: !!force});
+    msg(r.code === 200 ? "sync done: " + JSON.stringify(r.data.summary) :
+        "failed: " + (r.data.error || r.code));
+  } finally { busy(false); refresh().catch(() => {}); }
+}
+async function syncSkill(name, force) {
+  const what = force ? `OVERWRITE conflicting copies of ${name} with the central version (old copies backed up first)?` :
+    `Sync ${name} to all products?`;
+  if (!confirm(what)) return;
+  busy(true); msg("syncing " + name + "…");
+  try {
+    const r = await api("/api/sync", {skill: name, confirm: name, force: !!force});
+    msg(r.code === 200 ? name + ": " + JSON.stringify(r.data.summary) :
+        "failed: " + (r.data.error || r.code));
+  } finally { busy(false); refresh().catch(() => {}); }
+}
+async function adoptOne(product, skill) {
+  if (!confirm(`Adopt the product-side copy of ${skill} (${product}) into the central repo, then sync everywhere?`)) return;
+  busy(true); msg("adopting…");
+  try {
+    const r = await api("/api/adopt", {product: product, skill: skill});
+    msg(r.code === 200 ? "adopted " + skill : "failed: " + (r.data.error || r.code));
+  } finally { busy(false); refresh().catch(() => {}); }
+}
+async function removeSkill(name) {
+  if (!confirm(`REMOVE ${name} from the central repo and ALL products? Links are deleted and the central copy is gone - this cannot be undone.`)) return;
+  if (!confirm("Really remove " + name + "? (second confirmation)")) return;
+  busy(true); msg("removing " + name + "…");
+  try {
+    const r = await api("/api/remove", {skill: name, confirm: name});
+    msg(r.code === 200 ? "removed from: " + (r.data.removed || []).join(", ") :
+        "failed: " + (r.data.error || r.code));
+  } finally { busy(false); refresh().catch(() => {}); }
+}
 
 async function refresh() {
   $("#pollstate").textContent = "refreshing…";
@@ -227,8 +319,13 @@ function render() {
   if (data.conflicts.length) {
     box.hidden = false;
     box.innerHTML = "<b>" + data.conflicts.length + " conflict(s)</b> — real directories " +
-      "differ from the central repo; sync skips them (fix: sync --skill --force, or adopt):<br>" +
-      data.conflicts.map(c => `&nbsp;• ${esc(c.product)}/${esc(c.skill)}`).join("<br>");
+      "differ from the central repo; sync skips them:<br>" +
+      data.conflicts.map(c => {
+        const actions = WRITES ?
+          `<button class="rowbtn" onclick='syncSkill(${JSON.stringify(c.skill)}, true)'>overwrite (backup first)</button>` +
+          `<button class="rowbtn" onclick='adoptOne(${JSON.stringify(c.product)}, ${JSON.stringify(c.skill)})'>adopt</button>` : "";
+        return `&nbsp;• ${esc(c.product)}/${esc(c.skill)} ${actions}`;
+      }).join("<br>");
   } else { box.hidden = true; }
   $("#prodhead").textContent = "products (" + data.products.length + ")";
   const q = $("#q").value.toLowerCase(), fs = $("#fstate").value;
@@ -241,32 +338,56 @@ function render() {
   tb.innerHTML = rows.map(k => {
     const a = k.audit;
     const score = a ? `<span class="score ${a.grade}">${a.score}/${a.grade}</span>` : "—";
+    const actions = WRITES ?
+      `<button class="rowbtn" onclick='syncSkill(${JSON.stringify(k.name)}, false)'>sync</button>` +
+      `<button class="rowbtn danger" onclick='removeSkill(${JSON.stringify(k.name)})'>remove</button>` : "";
     const cells = data.products.map(p => {
       const cell = k.products[p] || { status: "—" };
       const cls = cell.status === "ok" ? "ok " + (cell.method || "") :
                   cell.status === "—" ? "na" : cell.status;
       return `<td><span class="chip ${cls}">${esc(cell.status)}</span></td>`;
     }).join("");
-    return `<tr><td class="skill">${esc(k.name)}</td><td>${score}</td>${cells}</tr>`;
+    return `<tr><td class="skill">${esc(k.name)}</td><td>${score}</td>${cells}<td>${actions}</td></tr>`;
   }).join("");
 }
 async function fetchVersion() {
   const r = await fetch("/api/version");
-  $("#ver").textContent = (await r.json()).version;
+  const v = await r.json();
+  $("#ver").textContent = v.version;
+  WRITES = !!v.writes;
+  $("#modebadge").textContent = WRITES ? "writes: token URL" : "read-only";
+  $("#modebadge").className = "badge" + (WRITES ? "" : " ro");
+  $("#syncall").hidden = !WRITES;
+  if (!WRITES && !TOKEN) {
+    $("#msg").textContent = "view-only: open the token URL printed at startup to enable write actions";
+  }
 }
+const es = new EventSource("/api/stream");
+es.addEventListener("refresh", () => refresh().catch(() => {}));
+es.onerror = () => { $("#pollstate").textContent = "stream reconnecting…"; };
 $("#q").addEventListener("input", render);
 $("#fstate").addEventListener("change", render);
 fetchVersion().catch(() => {});
 refresh().catch(e => { $("#pollstate").textContent = "error: " + e; });
-timer = setInterval(() => refresh().catch(() => {}), 5000);
+setInterval(() => refresh().catch(() => {}), 5000);
 </script>
 </body>
 </html>
 """
 
 
-def make_handler(status_cache: _StatusCache, version: str):
-    """Build the request handler class (test-friendly: server addr injected)."""
+WRITE_ROUTES = {"/api/sync", "/api/remove", "/api/adopt"}
+
+
+def make_handler(status_cache: _StatusCache, version: str, *,
+                 write_token: str | None = None, read_only: bool = False):
+    """Build the request handler class (test-friendly: server addr injected).
+
+    ``write_token`` is the per-launch secret every write request must carry
+    in the ``X-Skillshuttle-Token`` header (None = writes disabled);
+    ``read_only`` turns every write route into 403 regardless of the token.
+    """
+    writes_enabled = bool(write_token) and not read_only
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "skillshuttle-web/" + version
@@ -286,16 +407,46 @@ def make_handler(status_cache: _StatusCache, version: str):
             self._send(code, json.dumps(payload, ensure_ascii=False),
                        "application/json; charset=utf-8")
 
+        def _stream(self) -> None:
+            """SSE: push ``refresh`` whenever the central repo changes.
+
+            Reuses watch's snapshot diff (the same level-triggered logic the
+            CLI watch uses), so a save in the central repo reaches the
+            dashboard in ~2 s instead of the 5 s poll interval.
+            """
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            try:
+                self.wfile.write(b"event: connected\ndata: {}\n\n")
+                self.wfile.flush()
+                from .watch import diff_snapshots, snapshot_central
+
+                prev = snapshot_central()
+                while True:
+                    time.sleep(2)
+                    curr = snapshot_central()
+                    changed, deleted = diff_snapshots(prev, curr)
+                    if changed or deleted:
+                        self.wfile.write(b"event: refresh\ndata: {}\n\n")
+                        self.wfile.flush()
+                    prev = curr
+            except (BrokenPipeError, ConnectionAbortedError, OSError):
+                return  # client went away; ThreadingHTTPServer moves on
+
         def do_GET(self) -> None:
             path = self.path.split("?", 1)[0]
             if path == "/":
-                self._send(200, _PAGE.replace("__TOKEN__", ""), "text/html; charset=utf-8")
+                self._send(200, _PAGE, "text/html; charset=utf-8")
             elif path == "/api/status":
                 self._json(status_cache.get(build_status_payload))
             elif path == "/api/overview":
                 self._json(build_overview_payload())
             elif path == "/api/version":
-                self._json({"version": version})
+                self._json({"version": version, "writes": writes_enabled})
+            elif path == "/api/stream":
+                self._stream()
             elif path.startswith(API_PREFIX + "audit/"):
                 from ..config.products import CENTRAL_DIR
                 skill = path[len(API_PREFIX) + len("audit/"):]
@@ -307,9 +458,72 @@ def make_handler(status_cache: _StatusCache, version: str):
             else:
                 self._json({"error": "not found"}, 404)
 
+        def _write_gate(self) -> bool:
+            """True when the write may proceed (token + not read-only)."""
+            if read_only:
+                self._json({"error": "read-only mode: write routes disabled"}, 403)
+                return False
+            supplied = self.headers.get("X-Skillshuttle-Token", "")
+            if not write_token or supplied != write_token:
+                self._json({"error": "invalid or missing write token - "
+                            "use the token URL printed at startup"}, 403)
+                return False
+            return True
+
+        def _body(self) -> dict[str, Any]:
+            length = int(self.headers.get("Content-Length", 0) or 0)
+            try:
+                return json.loads(self.rfile.read(length) or b"{}")
+            except ValueError:
+                return {}
+
         def do_POST(self) -> None:
-            # read-only MVP: write routes land in batch 2 (with the token)
-            self._json({"error": "read-only dashboard: write routes not enabled"}, 403)
+            path = self.path.split("?", 1)[0]
+            if path not in WRITE_ROUTES:
+                self._json({"error": "not found"}, 404)
+                return
+            if not self._write_gate():
+                return
+            body = self._body()
+            if path == "/api/sync":
+                skill = body.get("skill") or None
+                expected_confirm = skill or "all"
+                if body.get("confirm") != expected_confirm:
+                    self._json({"error": "confirm must repeat the skill name "
+                                "(or 'all')"}, 400)
+                    return
+                from .sync import sync_skill
+
+                force = bool(body.get("force"))
+                only = body.get("only") or None
+                results = sync_skill(skill, verbose=False, force=force, only=only)
+                counts = _summary_counts(results)
+                _write_log("sync", f"skill={skill or 'all'} force={force} "
+                           f"only={only} -> {counts}")
+                self._json({"ok": True, "summary": counts, "results": results})
+            elif path == "/api/remove":
+                skill = body.get("skill") or ""
+                if not skill or body.get("confirm") != skill:
+                    self._json({"error": "confirm must repeat the skill name"},
+                               400)
+                    return
+                from .sync import remove_skill
+
+                removed = remove_skill(skill, verbose=False)
+                _write_log("remove", f"{skill} -> {removed}")
+                self._json({"ok": True, "removed": removed})
+            elif path == "/api/adopt":
+                product = body.get("product") or ""
+                skill = body.get("skill") or None
+                if not product:
+                    self._json({"error": "product (short name) required"}, 400)
+                    return
+                from .sync import adopt_from_platform
+
+                report = adopt_from_platform(product, skill, verbose=False)
+                _write_log("adopt", f"product={product} skill={skill}")
+                self._json({"ok": True, "report": json.loads(json.dumps(
+                    report, ensure_ascii=False, default=str))})
 
         def do_PUT(self) -> None:
             self.do_POST()
@@ -320,19 +534,29 @@ def make_handler(status_cache: _StatusCache, version: str):
     return Handler
 
 
-def serve(*, port: int = 0, no_browser: bool = False) -> None:
+def serve(*, port: int = 0, no_browser: bool = False,
+          read_only: bool = False) -> None:
     """Run the dashboard until Ctrl+C (the `web` command entry point)."""
     from .. import __version__
 
     status_cache = _StatusCache()
-    handler = make_handler(status_cache, __version__)
+    write_token = "" if read_only else secrets.token_urlsafe(16)
+    handler = make_handler(status_cache, __version__, write_token=write_token,
+                           read_only=read_only)
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     bound = server.server_address
     if bound[0] != "127.0.0.1":
         server.server_close()
         raise SystemExit("refusing to bind anything but 127.0.0.1")
     url = f"http://127.0.0.1:{server.server_address[1]}/"
-    print(f"skillshuttle dashboard (read-only MVP): {url}")
+    if write_token:
+        url += f"?token={write_token}"
+    print(f"skillshuttle dashboard: {url}")
+    if write_token:
+        print("write actions (sync / adopt / remove) work only from this "
+              "token URL - share it like a password.")
+    else:
+        print("read-only mode: write routes disabled.")
     print("Ctrl+C to stop.")
     if not no_browser:
         with contextlib.suppress(Exception):

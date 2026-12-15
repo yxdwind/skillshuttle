@@ -85,6 +85,8 @@ complete -c askill -n '__askill_using_command && test (commandline -opc)[2] = we
     -l port -d 'Port to bind on 127.0.0.1'
 complete -c askill -n '__askill_using_command && test (commandline -opc)[2] = web' \
     -l no-browser -d 'Do not open the dashboard in a browser'
+complete -c askill -n '__askill_using_command && test (commandline -opc)[2] = web' \
+    -l read-only -d 'Disable all write routes'
 
 complete -c askill -n '__askill_using_command && test (commandline -opc)[2] = update' \
     -l check -d 'Only check for updates, don'\''t apply'

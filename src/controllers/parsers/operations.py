@@ -63,9 +63,9 @@ def add_audit(sub, *, quiet, common) -> None:
 
 
 def add_web(sub, *, quiet, common) -> None:
-    """Register ``web`` (local read-only dashboard, v1.3.0)."""
+    """Register ``web`` (local dashboard, v1.3.0: writes via token URL)."""
     p_web = sub.add_parser(
-        "web", help="Serve the local read-only web dashboard",
+        "web", help="Serve the local web dashboard on 127.0.0.1",
         parents=[common],
     )
     p_web.add_argument(
@@ -75,6 +75,11 @@ def add_web(sub, *, quiet, common) -> None:
     p_web.add_argument(
         "--no-browser", action="store_true",
         help="Do not open the dashboard in a browser after starting",
+    )
+    p_web.add_argument(
+        "--read-only", action="store_true",
+        help="Disable all write routes (view the dashboard without the "
+             "ability to sync/adopt/remove)",
     )
 
 

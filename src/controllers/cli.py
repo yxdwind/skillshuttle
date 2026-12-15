@@ -561,8 +561,9 @@ Usage:
         [--interval N]               Poll/fallback seconds (native inotify /
                                      kqueue / ReadDirectoryChangesW events
                                      wake syncs instantly when available)
-    skillshuttle web                       Local read-only web dashboard
-                                     (dark theme, 5s auto-refresh, 127.0.0.1)
+    skillshuttle web                       Local web dashboard on 127.0.0.1
+                                     (dark theme, writes via one-time token URL,
+        [--read-only]                --read-only to disable writes)
     skillshuttle update [skill-name]       Check/apply updates for tracked skills
     skillshuttle upgrade [--check]         Upgrade the skillshuttle CLI itself from PyPI
     skillshuttle uninstall                 Remove skillshuttle's own links from all
@@ -1229,10 +1230,11 @@ def _cmd_install_manifest(path: str, quiet: bool) -> int:
 
 
 def _cmd_web(args: argparse.Namespace) -> int:
-    """`skillshuttle web` body: serve the local read-only dashboard."""
+    """`skillshuttle web` body: serve the local dashboard (writes via token)."""
     from ..services.webui import serve
 
-    serve(port=args.port, no_browser=args.no_browser)
+    serve(port=args.port, no_browser=args.no_browser,
+          read_only=getattr(args, "read_only", False))
     return 0
 
 

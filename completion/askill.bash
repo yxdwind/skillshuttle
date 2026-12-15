@@ -56,6 +56,7 @@ _askill_complete() {
             doctor)       flags="$flags --fix --apply" ;;
             rollback)     flags="$flags --list" ;;
             watch)        flags="$flags --interval" ;;
+            web)          flags="$flags --port --no-browser --read-only" ;;
             update)       flags="$flags --check" ;;
             upgrade)      flags="$flags --check" ;;
             search)       flags="$flags --install" ;;

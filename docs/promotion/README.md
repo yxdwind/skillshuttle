@@ -10,7 +10,7 @@
 |-----------|-------------------|
 | 11 个产品 | **14 个产品**（新增 Trae CN、Qoder CN、QwenWork、豆包工作、ZCode 等） |
 | `pip install askill` | **`pip install skillshuttle`**（v1.0.0 起包名统一为 skillshuttle，曾用 cn-skill-sync） |
-| 76 个测试 | **598 个测试**（三平台矩阵 CI） |
+| 76 个测试 | **607 个测试**（三平台矩阵 CI） |
 | npm/npx 安装 | Python CLI：pip/pipx/uv tool/uvx，GitHub Release 附单文件 zipapp（无 pip 机器直接 `python skillshuttle-x.y.z.pyz`） |
 | `docs/demo.svg` 截图 | **`docs/demo.gif`** 动图（另有 social-preview.png 封面） |
 | PyPI 版即将上线 | 已上线：https://pypi.org/project/skillshuttle/（v1.1.0；v0.31.0 及更早的 0.x 版本在旧包 cn-skill-sync 名下，已冻结） |

@@ -110,7 +110,8 @@ case $state in
       web)
         _arguments -s $_askill_global_flags \
           '--port[Port to bind on 127.0.0.1]:port:' \
-          '--no-browser[Do not open the dashboard in a browser]'
+          '--no-browser[Do not open the dashboard in a browser]' \
+          '--read-only[Disable all write routes]'
         ret=0
         ;;
       adopt)

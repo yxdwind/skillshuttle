@@ -70,8 +70,12 @@ def _get(url):
         return e.code, e.read().decode("utf-8")
 
 
-def _post(url):
-    req = urllib.request.Request(url, data=b"{}", method="POST")
+def _post(url, body=None, token=None):
+    headers = {"Content-Type": "application/json"}
+    if token is not None:
+        headers["X-Skillshuttle-Token"] = token
+    req = urllib.request.Request(url, data=json.dumps(body or {}).encode(),
+                                 headers=headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
             return r.status, r.read().decode("utf-8")
@@ -121,7 +125,9 @@ def test_overview_contract(server):
 def test_version_endpoint(server):
     code, body = _get(server + "/api/version")
     assert code == 200
-    assert json.loads(body) == {"version": "9.9.9-test"}
+    data = json.loads(body)
+    assert data["version"] == "9.9.9-test"
+    assert data["writes"] is False  # no write token configured on this server
 
 
 def test_html_shell_no_token_placeholder_left(server):
@@ -147,9 +153,9 @@ def test_unknown_route_is_404(server):
     assert code == 404
 
 
-def test_write_methods_are_rejected_in_read_only_mvp(server):
-    """Read-only MVP: no write routes exist - every mutating method gets a
-    403 from the handler itself, before any routing happens."""
+def test_write_methods_rejected_without_a_token(server):
+    """No token configured on this server: every mutating method gets a 403
+    telling the user to use the token URL."""
     for method in ("POST", "PUT", "DELETE"):
         req = urllib.request.Request(server + "/api/sync", data=b"{}",
                                      method=method)
@@ -159,4 +165,137 @@ def test_write_methods_are_rejected_in_read_only_mvp(server):
         except urllib.error.HTTPError as e:
             code, body = e.code, e.read().decode("utf-8")
         assert code == 403, (method, code)
+        assert "token" in body
+
+
+@pytest.fixture()
+def write_server(fake_services, tmp_path, monkeypatch):
+    """Writes enabled: token tok-123, service calls recorded, log redirected
+    to a throwaway tool-state dir."""
+    calls = {"sync": [], "remove": [], "adopt": []}
+
+    def fake_sync(skill=None, verbose=True, force=False, only=None):
+        calls["sync"].append({"skill": skill, "force": force, "only": only})
+        return {"my-skill": [("autoclaw2", True, "junction")]}
+
+    def fake_remove(skill_name, verbose=True):
+        calls["remove"].append({"skill": skill_name})
+        return ["autoclaw2", "central"]
+
+    def fake_adopt(platform_short, skill_name=None, verbose=True):
+        calls["adopt"].append({"product": platform_short, "skill": skill_name})
+        return {"adopted": [skill_name or "*"]}
+
+    monkeypatch.setattr(sync_mod, "sync_skill", fake_sync)
+    monkeypatch.setattr(sync_mod, "remove_skill", fake_remove)
+    monkeypatch.setattr(sync_mod, "adopt_from_platform", fake_adopt)
+    monkeypatch.setattr(webui, "_cache_dir",
+                        lambda: tmp_path / "toolstate" / "cache")
+    cache = webui._StatusCache()
+    handler = webui.make_handler(cache, "9.9.9-test", write_token="tok-123")
+    srv = webui.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}", calls
+    srv.shutdown()
+    srv.server_close()
+
+
+def test_sync_route_with_token_roundtrip(write_server):
+    server, calls = write_server
+    code, body = _post(server + "/api/sync",
+                       {"skill": "alpha", "confirm": "alpha", "force": True},
+                       token="tok-123")
+    assert code == 200, body
+    data = json.loads(body)
+    assert data["ok"] is True
+    assert data["summary"] == {"linked": 1, "native": 0, "conflicts": 0,
+                               "skipped": 0, "errors": 0}
+    assert calls["sync"] == [{"skill": "alpha", "force": True, "only": None}]
+
+
+def test_sync_confirm_mismatch_is_400(write_server):
+    server, _calls = write_server
+    code, body = _post(server + "/api/sync",
+                       {"skill": "alpha", "confirm": "other"}, token="tok-123")
+    assert code == 400
+    code, body = _post(server + "/api/sync", {"skill": "alpha"},
+                       token="tok-123")
+    assert code == 400
+
+
+def test_all_sync_uses_all_confirm(write_server):
+    server, calls = write_server
+    code, body = _post(server + "/api/sync", {"confirm": "all", "only": ["kimi"]},
+                       token="tok-123")
+    assert code == 200
+    assert calls["sync"] == [{"skill": None, "force": False, "only": ["kimi"]}]
+
+
+def test_wrong_token_403_even_on_write_server(write_server):
+    server, calls = write_server
+    code, body = _post(server + "/api/sync", {"skill": "alpha",
+                                              "confirm": "alpha"},
+                       token="wrong-token")
+    assert code == 403
+    assert calls["sync"] == []
+
+
+def test_read_only_flag_blocks_writes_even_with_a_token(fake_services,
+                                                        tmp_path, monkeypatch):
+    monkeypatch.setattr(webui, "_cache_dir", lambda: tmp_path / "ts" / "cache")
+    cache = webui._StatusCache()
+    handler = webui.make_handler(cache, "t", write_token="tok",
+                                 read_only=True)
+    srv = webui.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        code, body = _post(base + "/api/sync", {"skill": "alpha",
+                                                "confirm": "alpha"},
+                           token="tok")
+        assert code == 403
         assert "read-only" in body
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_remove_route_roundtrip(write_server):
+    server, calls = write_server
+    code, body = _post(server + "/api/remove", {"skill": "alpha",
+                                                "confirm": "alpha"},
+                       token="tok-123")
+    assert code == 200
+    assert json.loads(body)["removed"] == ["autoclaw2", "central"]
+    assert calls["remove"] == [{"skill": "alpha"}]
+
+
+def test_adopt_route_roundtrip(write_server):
+    server, calls = write_server
+    code, body = _post(server + "/api/adopt", {"product": "autoclaw2",
+                                               "skill": "alpha"},
+                       token="tok-123")
+    assert code == 200
+    assert calls["adopt"] == [{"product": "autoclaw2", "skill": "alpha"}]
+
+
+def test_write_actions_are_logged(write_server, tmp_path):
+    server, _calls = write_server
+    _post(server + "/api/sync", {"skill": "alpha", "confirm": "alpha"},
+          token="tok-123")
+    log = tmp_path / "toolstate" / "gui-actions.log"
+    text = log.read_text(encoding="utf-8")
+    assert "\tsync\t" in text and "skill=alpha" in text
+
+
+def test_sse_stream_emits_the_connected_event(server):
+    """SSE contract: text/event-stream, and an immediate `connected` event
+    so clients know the stream is live before any refresh is pushed."""
+    with urllib.request.urlopen(server + "/api/stream", timeout=10) as r:
+        assert r.headers["Content-Type"].startswith("text/event-stream")
+        first = r.readline().decode("utf-8")
+        second = r.readline().decode("utf-8")
+    assert first.strip() == "event: connected"
+    assert second.strip() == "data: {}"

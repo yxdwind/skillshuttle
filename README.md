@@ -12,7 +12,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-0078D4?logo=linux&logoColor=white)](https://github.com/yxdwind/skillshuttle)
 [![License](https://img.shields.io/badge/License-MIT-22c55e?logo=opensourceinitiative&logoColor=white)](LICENSE)
-[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-598-22c55e)](tests/)
+[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-607-22c55e)](tests/)
 [![skills.sh](https://skills.sh/b/yxdwind/skillshuttle)](https://skills.sh/yxdwind/skillshuttle)
 [![Products](https://img.shields.io/badge/Products-14%20supported-8b5cf6)](#支持的产品14-个)
 
@@ -154,7 +154,7 @@ skillshuttle-<version>-windows.exe status      # Windows（macOS/Linux 同名无
 | `list` | 列出中央仓库里的 skill（含安全评分） | [安全评测](#安全评测) |
 | `sync [skill]` | 把 skill 同步到所有产品；`--only` 指定产品，`--force` 覆盖冲突（先备份），`--gc` 清死链，结尾输出汇总 | [工作原理](#工作原理) |
 | `watch` | 常驻监听中央仓库，保存即同步；`--auto-adopt` 把产品侧新 skill 收进中央 | [核心场景](#watch--改完即同步) |
-| `web` | 本地只读 Web 仪表盘（深色主题，状态矩阵/冲突列表/审计评分，5s 自动刷新，仅 127.0.0.1） | — |
+| `web` | 本地 Web 仪表盘（深色主题，状态矩阵/冲突列表/审计评分，SSE 实时刷新，仅 127.0.0.1）；sync/采纳/移除走启动时的一次性 token URL（二次确认 + 写审计日志），`--read-only` 关闭写路由 | — |
 | `install <来源>` | 安装 skill（本地路径 / GitHub URL / skills.sh 简写 / zip）；默认跑规范与安全检查，`--sync` 装完即同步 | [安全评测](#安全评测) |
 | `search <词>` | 搜索 skills.sh 注册表；`--install N` 直接装第 N 条 | [skills.sh 生态](#skillssh-生态) |
 | `get <来源>` | 先看后装：SKILL.md 打到 stdout，`--dir` 借到临时目录，`--list` 看仓库内容 | — |
@@ -335,7 +335,7 @@ skillshuttle/
 │   ├── controllers/cli.py        # CLI 命令（24 commands）
 │   ├── models/ · services/ · utils/   # 数据模型 / 业务逻辑 / 文件系统与事件监听
 ├── completion/                   # bash / zsh / fish 补全脚本
-└── tests/                        # 598 个测试（43 个文件）
+└── tests/                        # 607 个测试（43 个文件）
 ```
 
 ## 贡献
