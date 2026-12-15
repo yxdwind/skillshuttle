@@ -299,3 +299,60 @@ def test_sse_stream_emits_the_connected_event(server):
         second = r.readline().decode("utf-8")
     assert first.strip() == "event: connected"
     assert second.strip() == "data: {}"
+
+
+def _raw_request(server, method, target, headers, body=None):
+    """One hand-rolled request (full control over Host/Origin headers)."""
+    import http.client
+
+    netloc = server.split("//")[1]
+    host, _, port = netloc.rpartition(":")
+    conn = http.client.HTTPConnection(host, int(port), timeout=10)
+    try:
+        conn.request(method, target, body=body, headers=headers)
+        resp = conn.getresponse()
+        return resp.status, resp.read().decode("utf-8")
+    finally:
+        conn.close()
+
+
+def test_foreign_host_is_403(server):
+    """DNS-rebinding guard: a rebound page arrives with an attacker Host."""
+    code, _ = _raw_request(server, "GET", "/api/version",
+                           {"Host": "evil.example:1234"})
+    assert code == 403
+
+
+def test_foreign_origin_is_403(server):
+    """A loopback Host with a foreign Origin header is refused too."""
+    netloc = server.split("//")[1]
+    code, _ = _raw_request(server, "GET", "/api/version",
+                           {"Host": netloc, "Origin": "https://evil.example"})
+    assert code == 403
+
+
+def test_loopback_host_and_origin_pass(server):
+    """Same-origin browser traffic (Host + Origin both loopback) gets 200."""
+    netloc = server.split("//")[1]
+    code, _ = _raw_request(server, "GET", "/api/version",
+                           {"Host": netloc, "Origin": f"http://{netloc}"})
+    assert code == 200
+
+
+def test_write_token_odd_bytes_is_403_not_500():
+    """compare_digest over encoded bytes: odd token values are 403, never
+    a 500 (the str form of compare_digest raises on non-ASCII input)."""
+    handler = webui.make_handler(webui._StatusCache(), "t", write_token="secret")
+    srv = webui.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        netloc = f"127.0.0.1:{srv.server_address[1]}"
+        code, _ = _raw_request(
+            f"http://{netloc}", "POST", "/api/sync",
+            {"Content-Type": "application/json", "Host": netloc,
+             "X-Skillshuttle-Token": "t\xf6k\xe8n"},
+            body=json.dumps({"skill": "alpha", "confirm": "alpha"}))
+        assert code == 403
+    finally:
+        srv.shutdown()
+        srv.server_close()

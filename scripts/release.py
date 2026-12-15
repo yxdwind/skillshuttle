@@ -730,7 +730,18 @@ def smoke_install_wheel(wheel: Path, work: Path) -> None:
 
 
 def gh_available() -> bool:
-    return shutil.which("gh") is not None
+    """True when the gh CLI exists AND is authenticated.
+
+    ``shutil.which`` alone lies: an installed but logged-out gh passes the
+    check, then every ``gh run list`` fails auth, ``gh_json`` returns []
+    and the CI wait loops silently until the timeout (bit us twice on
+    2026-12-15 - a 30-minute mid-release hang).
+    """
+    if shutil.which("gh") is None:
+        return False
+    probe = subprocess.run(["gh", "auth", "status"], cwd=str(REPO),
+                           capture_output=True, text=True)
+    return probe.returncode == 0
 
 
 def gh_json(*args: str) -> list[dict]:
@@ -745,29 +756,83 @@ def gh_json(*args: str) -> list[dict]:
     return data if isinstance(data, list) else []
 
 
+def _origin_slug() -> str:
+    """``owner/repo`` from the origin remote (anonymous API fallback)."""
+    result = subprocess.run(["git", "remote", "get-url", "origin"], cwd=str(REPO),
+                            capture_output=True, text=True, encoding="utf-8",
+                            errors="replace")
+    match = re.search(r"github\.com[:/](?P<slug>[^/]+/[^/]+?)(?:\.git)?/?$",
+                      (result.stdout or "").strip())
+    return match.group("slug") if match else ""
+
+
+def _anon_wait(found, *, what: str, timeout_min: int) -> None:
+    """Watch workflow runs through the public Actions API (no gh auth).
+
+    The anonymous API is capped at 60 requests/hour per IP, so the cadence
+    is 60 s - slower than the gh path, but sufficient for a read-only
+    wait. Rate-limit responses (403/429) back off and retry; other errors
+    surface. ``found`` picks the run of interest from one page.
+    """
+    slug = _origin_slug()
+    if not slug:
+        raise ReleaseError(
+            "gh is not authenticated and the origin remote does not name a "
+            "GitHub slug - log in to gh, or wait for CI and publish the tag "
+            "yourself")
+    deadline = time.time() + timeout_min * 60
+    while time.time() < deadline:
+        entry = None
+        try:
+            request = urllib.request.Request(
+                f"https://api.github.com/repos/{slug}/actions/runs?per_page=10",
+                headers={"User-Agent": "skillshuttle-release",
+                         "Accept": "application/vnd.github+json"})
+            with urllib.request.urlopen(request, timeout=30) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            runs = payload.get("workflow_runs", []) if isinstance(payload, dict) else []
+            for run in runs:
+                if found(run):
+                    entry = run
+                    break
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (403, 429):  # rate limits: back off, retry
+                raise
+        except (urllib.error.URLError, OSError, ValueError):
+            pass  # transient network hiccup - the deadline governs
+        if entry is not None and entry.get("status") == "completed":
+            if entry.get("conclusion") == "success":
+                print(f"    {entry.get('name') or what}: success")
+                return
+            raise ReleaseError(f"{what} ended {entry.get('conclusion')}")
+        time.sleep(60)
+    raise ReleaseError(f"{what} did not succeed within {timeout_min} minutes")
+
+
 def wait_for_ci(sha: str, timeout_min: int) -> None:
     """Block until the CI workflow for ``sha`` finished successfully."""
-    if not gh_available():
-        raise ReleaseError(
-            "the 'gh' CLI is required to wait for CI - install it, or publish "
-            "the tag yourself once CI is green"
-        )
-    deadline = time.time() + timeout_min * 60
-    run_id = ""
-    while time.time() < deadline:
-        runs = gh_json("run", "list", "--workflow", "CI", "--limit", "10",
-                       "--json", "databaseId,status,conclusion,headSha")
-        for entry in runs:
-            if entry.get("headSha", "").startswith(sha):
-                run_id = str(entry.get("databaseId", ""))
-                if entry.get("status") == "completed":
-                    if entry.get("conclusion") == "success":
-                        print(f"    CI run {run_id}: success")
-                        return
-                    raise ReleaseError(f"CI run {run_id} ended {entry.get('conclusion')}")
-                break
-        time.sleep(15)
-    raise ReleaseError(f"CI did not report success within {timeout_min} minutes")
+    if gh_available():
+        deadline = time.time() + timeout_min * 60
+        run_id = ""
+        while time.time() < deadline:
+            runs = gh_json("run", "list", "--workflow", "CI", "--limit", "10",
+                           "--json", "databaseId,status,conclusion,headSha")
+            for entry in runs:
+                if entry.get("headSha", "").startswith(sha):
+                    run_id = str(entry.get("databaseId", ""))
+                    if entry.get("status") == "completed":
+                        if entry.get("conclusion") == "success":
+                            print(f"    CI run {run_id}: success")
+                            return
+                        raise ReleaseError(f"CI run {run_id} ended {entry.get('conclusion')}")
+                    break
+            time.sleep(15)
+        raise ReleaseError(f"CI did not report success within {timeout_min} minutes")
+    print("    gh not authenticated - watching CI via the anonymous API "
+          "(60 req/h cap)")
+    _anon_wait(lambda run: run.get("headSha", "").startswith(sha)
+               and str(run.get("path", "")).endswith("ci.yml"),
+               what="CI", timeout_min=timeout_min)
 
 
 def build_zipapp(out_dir: Path, version: str) -> Path:
@@ -845,23 +910,29 @@ def smoke_zipapp(pyz: Path) -> None:
 
 
 def wait_for_release_workflow(tag: str, timeout_min: int) -> None:
-    if not gh_available():
-        raise ReleaseError("the 'gh' CLI is required to watch the release workflow")
-    deadline = time.time() + timeout_min * 60
-    while time.time() < deadline:
-        runs = gh_json("run", "list", "--workflow", "release.yml", "--limit", "10",
-                       "--json", "databaseId,status,conclusion,headBranch")
-        for entry in runs:
-            if entry.get("headBranch") == tag:
-                if entry.get("status") == "completed":
-                    if entry.get("conclusion") == "success":
-                        print(f"    release workflow {entry.get('databaseId')}: success")
-                        return
-                    raise ReleaseError(
-                        f"the release workflow ended {entry.get('conclusion')}")
-                break
-        time.sleep(15)
-    raise ReleaseError(f"the release workflow did not finish within {timeout_min} minutes")
+    if gh_available():
+        deadline = time.time() + timeout_min * 60
+        while time.time() < deadline:
+            runs = gh_json("run", "list", "--workflow", "release.yml",
+                           "--limit", "10",
+                           "--json", "databaseId,status,conclusion,headBranch")
+            for entry in runs:
+                if entry.get("headBranch") == tag:
+                    if entry.get("status") == "completed":
+                        if entry.get("conclusion") == "success":
+                            print(f"    release workflow {entry.get('databaseId')}: success")
+                            return
+                        raise ReleaseError(
+                            f"the release workflow ended {entry.get('conclusion')}")
+                    break
+            time.sleep(15)
+        raise ReleaseError(
+            f"the release workflow did not finish within {timeout_min} minutes")
+    print("    gh not authenticated - watching the release workflow via the "
+          "anonymous API (60 req/h cap)")
+    _anon_wait(lambda run: run.get("headBranch") == tag
+               and str(run.get("path", "")).endswith("release.yml"),
+               what="the release workflow", timeout_min=timeout_min)
 
 
 def pypi_serves(version: str, timeout_min: int) -> bool:

@@ -29,11 +29,13 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from .audit_cache import _cache_dir, analyze_skill_dir_cached
 
 API_PREFIX = "/api/"
 _STATUS_TTL_S = 1.0  # cache window so concurrent frontend polls share one scan
+_LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 
 
 class _StatusCache:
@@ -435,7 +437,31 @@ def make_handler(status_cache: _StatusCache, version: str, *,
             except (BrokenPipeError, ConnectionAbortedError, OSError):
                 return  # client went away; ThreadingHTTPServer moves on
 
+        def _host_ok(self) -> bool:
+            """Loopback Host/Origin guard - DNS rebinding targets the reads.
+
+            A remote page that rebinds its DNS to 127.0.0.1 reaches this
+            server with an attacker-chosen ``Host``; a real browser session
+            always sends ``127.0.0.1:<port>`` (or ``localhost``). Writes are
+            already token-gated (cross-origin requests cannot attach the
+            custom header), so without this check the reads - the status
+            matrix, audit scores - would be the exfiltration target.
+            """
+            host = urlsplit("//" + (self.headers.get("Host") or ""))
+            addr = self.server.server_address
+            port = int(addr[1]) if isinstance(addr, tuple) else 0
+            if host.hostname not in _LOOPBACK or host.port not in (None, port):
+                self._json({"error": "forbidden host"}, 403)
+                return False
+            origin = self.headers.get("Origin")
+            if origin and urlsplit(origin).hostname not in _LOOPBACK:
+                self._json({"error": "forbidden origin"}, 403)
+                return False
+            return True
+
         def do_GET(self) -> None:
+            if not self._host_ok():
+                return
             path = self.path.split("?", 1)[0]
             if path == "/":
                 self._send(200, _PAGE, "text/html; charset=utf-8")
@@ -464,7 +490,9 @@ def make_handler(status_cache: _StatusCache, version: str, *,
                 self._json({"error": "read-only mode: write routes disabled"}, 403)
                 return False
             supplied = self.headers.get("X-Skillshuttle-Token", "")
-            if not write_token or supplied != write_token:
+            # constant-time, over encoded bytes (never raises on odd input)
+            if not write_token or not secrets.compare_digest(
+                    supplied.encode("utf-8"), write_token.encode("utf-8")):
                 self._json({"error": "invalid or missing write token - "
                             "use the token URL printed at startup"}, 403)
                 return False
@@ -478,6 +506,8 @@ def make_handler(status_cache: _StatusCache, version: str, *,
                 return {}
 
         def do_POST(self) -> None:
+            if not self._host_ok():
+                return
             path = self.path.split("?", 1)[0]
             if path not in WRITE_ROUTES:
                 self._json({"error": "not found"}, 404)
