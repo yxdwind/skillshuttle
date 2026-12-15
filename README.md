@@ -229,6 +229,8 @@ skillshuttle web --port 8765  # 固定端口（默认随机空闲端口）
 
 一页深色看全局：skill × 产品状态矩阵、冲突置顶、每个技能的审计评分，SSE 实时刷新。只绑定 127.0.0.1；写操作（sync / 采纳 / 移除）走启动时打印的一次性 token URL，二次确认后才执行，每次写入留痕到 `%LOCALAPPDATA%\skillshuttle\gui-actions.log`。Ctrl+C 停止，token 每次启动重新生成。
 
+![Web dashboard](docs/demo-web.gif)
+
 ## 安全评测
 
 `skillshuttle audit` 对 skill 做**零依赖静态分析**，从 100 分起扣，按严重级别加权（危险 / 高危每类封顶 40 分，良性 low 每类封顶 10 分）：

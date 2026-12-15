@@ -238,6 +238,8 @@ skillshuttle web --port 8765  # fixed port (default: a random free port)
 
 One dark page for the whole estate: the skill × product status matrix, conflicts on top, per-skill audit scores, live via SSE. Loopback-only (127.0.0.1). Writes (sync / adopt / remove) go through the one-time token URL printed at startup and run only after double confirmation; every write is logged to `%LOCALAPPDATA%\skillshuttle\gui-actions.log`. Ctrl+C to stop; the token is regenerated on every launch.
 
+![Web dashboard](docs/demo-web.gif)
+
 ## Security Audit
 
 `skillshuttle audit` is a **zero-dependency static analysis** of a skill: it starts from 100 and deducts by severity (critical / high capped at 40 per category, benign low capped at 10 per category):
