@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## v1.3.0 (2026-12-15)
+
 ### Feat
 
 - **web**: `skillshuttle web` — a local web dashboard on 127.0.0.1: the full skill × product status matrix with per-state chips, conflict attention box, per-skill audit scores, SSE live refresh and a dark agent theme
