@@ -228,6 +228,16 @@ skillshuttle uninstall             # print the plan → confirm → run
 
 Two hard rules: **links only, never data** — real directories in product folders and links pointing elsewhere are kept and listed; **the central repo is never touched**. The command ends with the instruction that removes the CLI itself (on Windows the running `skillshuttle.exe` is locked, so pip uninstalling itself often fails — the tool hands you that step instead). Full procedure: [docs/uninstall.md](docs/uninstall.md); restoring later is one command — re-run `skillshuttle sync` and every link and switch comes back.
 
+### web — a local dashboard
+
+```bash
+skillshuttle web              # serve the dashboard: opens the browser, the terminal prints the one-time token URL
+skillshuttle web --read-only  # view-only: sync/adopt/remove disabled
+skillshuttle web --port 8765  # fixed port (default: a random free port)
+```
+
+One dark page for the whole estate: the skill × product status matrix, conflicts on top, per-skill audit scores, live via SSE. Loopback-only (127.0.0.1). Writes (sync / adopt / remove) go through the one-time token URL printed at startup and run only after double confirmation; every write is logged to `%LOCALAPPDATA%\skillshuttle\gui-actions.log`. Ctrl+C to stop; the token is regenerated on every launch.
+
 ## Security Audit
 
 `skillshuttle audit` is a **zero-dependency static analysis** of a skill: it starts from 100 and deducts by severity (critical / high capped at 40 per category, benign low capped at 10 per category):

@@ -219,6 +219,16 @@ skillshuttle uninstall             # 打印计划 → 确认 → 执行
 
 两条硬规则：**只删链接，不删数据**——产品目录里的真实目录与指向别处的链接原样保留并列出；**中央仓库不动**。命令末尾会给出卸载 CLI 本体的那条指令（Windows 上运行中的 `skillshuttle.exe` 被占用，pip 卸自己常失败，所以工具不替你做这一步）。完整步骤见 [docs/uninstall.md](docs/uninstall.md)；想恢复也简单，重跑 `skillshuttle sync` 即可全量重建链接与开关。
 
+### web — 本地仪表盘：可视化巡检 + 点选操作
+
+```bash
+skillshuttle web              # 起本地仪表盘：自动开浏览器，终端打印带 token 的 URL
+skillshuttle web --read-only  # 纯查看：禁用 sync/采纳/移除
+skillshuttle web --port 8765  # 固定端口（默认随机空闲端口）
+```
+
+一页深色看全局：skill × 产品状态矩阵、冲突置顶、每个技能的审计评分，SSE 实时刷新。只绑定 127.0.0.1；写操作（sync / 采纳 / 移除）走启动时打印的一次性 token URL，二次确认后才执行，每次写入留痕到 `%LOCALAPPDATA%\skillshuttle\gui-actions.log`。Ctrl+C 停止，token 每次启动重新生成。
+
 ## 安全评测
 
 `skillshuttle audit` 对 skill 做**零依赖静态分析**，从 100 分起扣，按严重级别加权（危险 / 高危每类封顶 40 分，良性 low 每类封顶 10 分）：
