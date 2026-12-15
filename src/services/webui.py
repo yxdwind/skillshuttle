@@ -128,6 +128,37 @@ def build_overview_payload() -> dict[str, Any]:
     return {"summary": status["summary"], "conflicts": status["conflicts"]}
 
 
+def build_settings_payload() -> dict[str, Any]:
+    """Per-product skills-switch states (batch 3, read-only).
+
+    Only products declaring ``settings_mode == "skills-switch"``
+    (WorkBuddy, CodeBuddy) appear; each carries the top-level
+    ``"skills": {name: bool}`` map of its settings.json. A file that is
+    missing or held by a running IDE surfaces as ``error`` - the payload
+    never raises, one locked product must not blank the whole view.
+    """
+    from ..config.products import PRODUCTS
+
+    out: list[dict[str, Any]] = []
+    for product in PRODUCTS:
+        if product.get("settings_mode") != "skills-switch":
+            continue
+        entry: dict[str, Any] = {"short": product["short"],
+                                 "skills": {}, "error": None}
+        path = product.get("settings_file")
+        try:
+            if path is None or not path.exists():
+                entry["error"] = "missing"
+            else:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                entry["skills"] = {name: bool(value) for name, value
+                                   in (data.get("skills") or {}).items()}
+        except (OSError, ValueError):
+            entry["error"] = "locked"
+        out.append(entry)
+    return {"products": out}
+
+
 def _write_log(action: str, detail: str) -> None:
     """Append one line per GUI write action to the tool-state dir.
 
@@ -211,6 +242,27 @@ button:disabled { opacity: 0.45; cursor: wait; }
 .badge { background: #14243a; color: #7aa7e0; border-radius: 999px;
          padding: 2px 10px; font-size: 11px; }
 .badge.ro { background: #1a2030; color: #55627d; }
+.score { cursor: pointer; text-decoration: underline dotted #2a3a5c; }
+th.pcol { cursor: pointer; }
+th.pcol:hover { color: #7aa7e0; }
+#switchrow { margin: 0 0 12px; font-size: 12px; color: #6c7ba0; }
+#switchrow .sw { margin-right: 8px; }
+.modal { position: fixed; inset: 0; background: rgba(4,8,18,0.72);
+         display: flex; align-items: flex-start; justify-content: center;
+         padding: 48px 16px; z-index: 10; }
+.modal[hidden] { display: none; }
+.sheet { background: #101a30; border: 1px solid #1d2a44; border-radius: 12px;
+         max-width: 760px; width: 100%; max-height: 78vh; overflow: auto;
+         padding: 16px 20px; }
+.sheet h2 { margin: 0 0 10px; font-size: 16px; color: #7ee0a3; }
+.sheet .close { float: right; }
+.finding { border-bottom: 1px solid #16223c; padding: 6px 0; }
+.sev { display: inline-block; padding: 0 8px; border-radius: 999px;
+       font-size: 11px; margin-right: 8px; }
+.sev.critical, .sev.high { background: #3a1c14; color: #ef6a6a; }
+.sev.medium { background: #24150f; color: #f2b457; }
+.sev.low, .sev.info { background: #1a2030; color: #55627d; }
+.path { color: #6c7ba0; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -235,15 +287,18 @@ button:disabled { opacity: 0.45; cursor: wait; }
     <span id="msg"></span>
     <span id="pollstate"></span>
   </div>
-  <table id="matrix"><thead><tr><th>skill</th><th>score</th><th id="prodhead"></th></tr></thead>
+  <div id="switchrow"></div>
+  <table id="matrix"><thead><tr id="headrow"><th>skill</th><th>score</th></tr></thead>
   <tbody></tbody></table>
+  <div id="modal" class="modal" hidden><div class="sheet" id="sheet"></div></div>
 </main>
 <script>
 const TOKEN = new URLSearchParams(location.search).get("token") || "";
 let WRITES = false;
 let data = null;
+let switches = [];
 const $ = (s) => document.querySelector(s);
-const esc = (s) => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 async function api(path, body) {
   const r = await fetch(path, {method: "POST", headers: {
@@ -297,12 +352,64 @@ async function removeSkill(name) {
   } finally { busy(false); refresh().catch(() => {}); }
 }
 
+function openSheet(html) {
+  $("#sheet").innerHTML =
+    '<button class="rowbtn close" onclick="closeSheet()">close</button>' + html;
+  $("#modal").hidden = false;
+}
+function closeSheet() { $("#modal").hidden = true; }
+async function auditModal(name) {
+  const r = await fetch("/api/audit/" + encodeURIComponent(name));
+  const d = await r.json();
+  const rows = (d.findings || []).map(f =>
+    `<div class="finding"><span class="sev ${esc(f.severity)}">${esc(f.severity)}</span>` +
+    `<b>${esc(f.category || "")}</b> ${esc(f.message || "")}` +
+    (f.file ? `<div class="path">${esc(f.file)}${f.line ? ":" + f.line : ""}</div>` : "") +
+    `</div>`).join("");
+  openSheet(`<h2>audit: ${esc(name)}</h2>` +
+    `<p><span class="score ${esc(d.grade)}">${esc(d.score)}/${esc(d.grade)}</span> ` +
+    `${esc(d.verdict || "")} · files: ${d.files ?? "?"} · bytes: ${d.total_bytes ?? "?"}</p>` +
+    (rows || "<p>no findings</p>"));
+}
+function productModal(short) {
+  const sw = (switches.find(s => s.short === short) || {}).skills || {};
+  const rows = data.skills.map(k => (
+    {name: k.name, cell: k.products[short] || {status: "—"}, state: sw[k.name]}));
+  const rank = {conflict: 0, missing: 1};
+  rows.sort((a, b) => ((rank[a.cell.status] ?? 2) - (rank[b.cell.status] ?? 2)) ||
+                      a.name.localeCompare(b.name));
+  const body = rows.map(r => {
+    const cls = r.cell.status === "ok" ? "ok " + (r.cell.method || "") :
+                r.cell.status === "—" ? "na" : r.cell.status;
+    const tag = r.state === undefined ? "" :
+      r.state ? ' <span class="chip ok">on</span>' : ' <span class="chip na">off</span>';
+    return `<tr><td class="skill">${esc(r.name)}</td>` +
+      `<td><span class="chip ${cls}">${esc(r.cell.status)}</span>${tag}</td>` +
+      `<td class="path">${esc(r.cell.reason || "")}</td></tr>`;
+  }).join("");
+  openSheet(`<h2>product: ${esc(short)}</h2><table><tbody>${body}</tbody></table>`);
+}
+$("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeSheet(); });
+
+async function fetchSettings() {
+  const r = await fetch("/api/settings");
+  switches = (await r.json()).products || [];
+  $("#switchrow").innerHTML = switches.length ?
+    "switches: " + switches.map(s => {
+      const states = Object.values(s.skills);
+      const on = states.filter(Boolean).length;
+      const label = s.error ? `${esc(s.short)}: ${s.error}` :
+        `${esc(s.short)}: ${on} on · ${states.length - on} off`;
+      return `<button class="rowbtn sw" onclick='productModal(${JSON.stringify(s.short)})'>${label}</button>`;
+    }).join("") : "";
+}
 async function refresh() {
   $("#pollstate").textContent = "refreshing…";
   const t0 = performance.now();
   const r = await fetch("/api/status");
   data = await r.json();
   render();
+  await fetchSettings().catch(() => {});
   $("#pollstate").textContent = "";
   $("#updated").textContent = "updated in " + Math.round(performance.now() - t0) + " ms · next in 5s";
 }
@@ -329,7 +436,10 @@ function render() {
         return `&nbsp;• ${esc(c.product)}/${esc(c.skill)} ${actions}`;
       }).join("<br>");
   } else { box.hidden = true; }
-  $("#prodhead").textContent = "products (" + data.products.length + ")";
+  $("#headrow").innerHTML = "<th>skill</th><th>score</th>" +
+    data.products.map(p =>
+      `<th class="pcol" onclick='productModal(${JSON.stringify(p)})' ` +
+      `title="drill down">${esc(p)}</th>`).join("") + "<th></th>";
   const q = $("#q").value.toLowerCase(), fs = $("#fstate").value;
   const rows = data.skills.filter(k => {
     if (q && !k.name.toLowerCase().includes(q)) return false;
@@ -339,7 +449,7 @@ function render() {
   const tb = $("#matrix tbody");
   tb.innerHTML = rows.map(k => {
     const a = k.audit;
-    const score = a ? `<span class="score ${a.grade}">${a.score}/${a.grade}</span>` : "—";
+    const score = a ? `<span class="score ${a.grade}" onclick='auditModal(${JSON.stringify(k.name)})' title="audit detail">${a.score}/${a.grade}</span>` : "—";
     const actions = WRITES ?
       `<button class="rowbtn" onclick='syncSkill(${JSON.stringify(k.name)}, false)'>sync</button>` +
       `<button class="rowbtn danger" onclick='removeSkill(${JSON.stringify(k.name)})'>remove</button>` : "";
@@ -473,6 +583,8 @@ def make_handler(status_cache: _StatusCache, version: str, *,
                 self._json({"version": version, "writes": writes_enabled})
             elif path == "/api/stream":
                 self._stream()
+            elif path == "/api/settings":
+                self._json(build_settings_payload())
             elif path.startswith(API_PREFIX + "audit/"):
                 from ..config.products import CENTRAL_DIR
                 skill = path[len(API_PREFIX) + len("audit/"):]

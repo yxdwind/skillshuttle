@@ -356,3 +356,43 @@ def test_write_token_odd_bytes_is_403_not_500():
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_settings_endpoint_empty_without_switch_products(server):
+    """No skills-switch product declared -> empty list, still 200."""
+    code, body = _get(server + "/api/settings")
+    assert code == 200
+    assert json.loads(body) == {"products": []}
+
+
+def test_settings_payload_reads_skills_switch(tmp_path, monkeypatch):
+    """The settings view: skills map is read from settings.json; a missing
+    or unparseable file surfaces as an error, never raises."""
+    good = tmp_path / "good" / "settings.json"
+    good.parent.mkdir()
+    good.write_text(json.dumps({"skills": {"alpha": True, "beta": False}}),
+                    encoding="utf-8")
+    broken = tmp_path / "broken" / "settings.json"
+    broken.parent.mkdir()
+    broken.write_text("{not json", encoding="utf-8")
+    missing = tmp_path / "missing" / "settings.json"
+    plain = tmp_path / "plain"
+    plain.mkdir()  # no settings_mode -> filtered out
+    products = [
+        {"short": "good", "settings_mode": "skills-switch",
+         "settings_file": good},
+        {"short": "broken", "settings_mode": "skills-switch",
+         "settings_file": broken},
+        {"short": "missing", "settings_mode": "skills-switch",
+         "settings_file": missing},
+        {"short": "plain", "settings_file": plain},
+    ]
+    monkeypatch.setattr(prod_mod, "PRODUCTS", products)
+    payload = webui.build_settings_payload()
+    assert [p["short"] for p in payload["products"]] == [
+        "good", "broken", "missing"]
+    good_entry = payload["products"][0]
+    assert good_entry == {"short": "good", "skills": {"alpha": True, "beta": False},
+                          "error": None}
+    assert payload["products"][1]["error"] == "locked"
+    assert payload["products"][2]["error"] == "missing"

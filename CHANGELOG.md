@@ -11,8 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Feat
+
+- **web**: batch 3 depth views (read-only, `docs/web-plan.md` §4) — clickable audit score opens a modal with verdict + full findings list; real clickable per-product column headers (fixing the batch-1 gap of 14 unnamed columns) open a drill-down modal sorted conflicts-first with conflict reasons and link methods; a switches strip reads the `skills` on/off map from each skills-switch product's `settings.json` (new `GET /api/settings`, locked/missing files surface as per-product errors instead of failing the payload)
+
 ### Fix
 
+- **web**: the dashboard page never rendered on real data - `esc()` crashed on the numeric audit average (`String` coercion fixes it); found by a real-browser smoke (Playwright/Edge) on the 132-skill machine, which now also covers the batch-3 views and is the first end-to-end check of the page's JavaScript
 - **release**: `gh_available` now requires an *authenticated* gh CLI - an installed but logged-out gh passed the old `which`-only check and the CI wait spun silently to the timeout (bit twice on 2026-12-15, including `--resume`). Both the CI and release-workflow waits now fall back to the public Actions API when gh is unusable (60 req/h anonymous cadence, rate-limit back-off)
 - **web**: the write token is compared with `secrets.compare_digest` over encoded bytes (constant-time, and odd header values are a 403 instead of a potential 500)
 - **web**: the dashboard rejects requests whose `Host` or `Origin` header does not name the loopback server - a DNS-rebinding page can no longer read the status matrix or audit scores (writes were already token-gated; this closes the read side)
