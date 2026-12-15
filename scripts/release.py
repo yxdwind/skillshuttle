@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -687,6 +688,19 @@ def build_wheel(runner: Runner, work: Path) -> Path:
     return wheels[-1]
 
 
+def _venv_pip_env() -> dict[str, str]:
+    """The exec environment minus pip-user forcing.
+
+    The AutoClaw exec environment injects ``PIP_USER=1``; inside a fresh
+    venv pip then refuses every install ("Can not perform a '--user'
+    install"). venv installs must not inherit it.
+    """
+    env = dict(os.environ)
+    env.pop("PIP_USER", None)
+    env.pop("PYTHONUSERBASE", None)
+    return env
+
+
 def smoke_install_wheel(wheel: Path, work: Path) -> None:
     """Install the built wheel into a throwaway venv and run the checks."""
     print(f"  smoke-installing {wheel.name} ...")
@@ -694,9 +708,10 @@ def smoke_install_wheel(wheel: Path, work: Path) -> None:
     subprocess.run([sys.executable, "-m", "venv", str(venv_dir)],
                    capture_output=True, text=True, check=True)
     python = venv_dir / ("Scripts" if sys.platform == "win32" else "bin") / "python"
-    install = subprocess.run([str(python), "-m", "pip", "install", "--quiet", str(wheel)],
-                             capture_output=True, text=True, encoding="utf-8",
-                             errors="replace")
+    install = subprocess.run(
+        [str(python), "-m", "pip", "install", "--quiet", str(wheel)],
+        capture_output=True, text=True, encoding="utf-8",
+        errors="replace", env=_venv_pip_env())
     if install.returncode != 0:
         raise ReleaseError(
             f"installing the built wheel failed:\n{install.stdout[-1500:]}\n"
@@ -888,6 +903,7 @@ def smoke_install_from_pypi(version: str, work: Path, *, attempts: int = 10,
             [str(python), "-m", "pip", "install", "--quiet", "--no-cache-dir",
              f"{PKG_NAME}=={version}"],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env=_venv_pip_env(),
         )
         if result.returncode == 0:
             break
