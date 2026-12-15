@@ -561,6 +561,8 @@ Usage:
         [--interval N]               Poll/fallback seconds (native inotify /
                                      kqueue / ReadDirectoryChangesW events
                                      wake syncs instantly when available)
+    skillshuttle web                       Local read-only web dashboard
+                                     (dark theme, 5s auto-refresh, 127.0.0.1)
     skillshuttle update [skill-name]       Check/apply updates for tracked skills
     skillshuttle upgrade [--check]         Upgrade the skillshuttle CLI itself from PyPI
     skillshuttle uninstall                 Remove skillshuttle's own links from all
@@ -1226,6 +1228,14 @@ def _cmd_install_manifest(path: str, quiet: bool) -> int:
     return 1 if (report["failed"] or report["manual"]) else 0
 
 
+def _cmd_web(args: argparse.Namespace) -> int:
+    """`skillshuttle web` body: serve the local read-only dashboard."""
+    from ..services.webui import serve
+
+    serve(port=args.port, no_browser=args.no_browser)
+    return 0
+
+
 def _dispatch_audit(args: argparse.Namespace) -> int:
     """Route the three audit modes and validate CI flags."""
     residency = getattr(args, "residency", False)
@@ -1415,6 +1425,7 @@ def _cmd_upgrade(args: argparse.Namespace) -> int:
 
 
 _HANDLERS: dict[str, Callable[[argparse.Namespace], int | None]] = {
+    "web": lambda a: _cmd_web(a),
     "status": lambda a: _print_status(a.skill_name, quiet=a.quiet, json_mode=a.json_mode,
                                       refresh=getattr(a, "refresh", False)),
     "sync": lambda a: _print_sync(a.skill_name, force=a.force, quiet=a.quiet, only=a.only, gc=a.gc),

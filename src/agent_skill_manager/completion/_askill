@@ -33,6 +33,7 @@ _askill_subcommands=(
   publish:'Publish a skill from the central repo to a git repository'
   verify:'Check skills against the agentskills.io spec'
   watch:'Watch central repo; auto-sync changes'
+  web:'Serve the local read-only web dashboard'
   update:'Check/apply updates for tracked skills'
   upgrade:'Upgrade the skillshuttle CLI itself from PyPI'
   uninstall:'Remove skillshuttles own links from all products'
@@ -104,6 +105,12 @@ case $state in
       watch)
         _arguments -s $_askill_global_flags \
           '--interval[Poll/fallback seconds]:seconds:'
+        ret=0
+        ;;
+      web)
+        _arguments -s $_askill_global_flags \
+          '--port[Port to bind on 127.0.0.1]:port:' \
+          '--no-browser[Do not open the dashboard in a browser]'
         ret=0
         ;;
       adopt)

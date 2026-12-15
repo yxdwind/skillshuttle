@@ -83,6 +83,7 @@ def build_parser(product_count: int | None = None) -> argparse.ArgumentParser:
     authoring.add_publish(sub, quiet=quiet, common=common)
     authoring.add_verify(sub, quiet=quiet, common=common)
     operations.add_watch(sub, quiet=quiet, common=common)
+    operations.add_web(sub, quiet=quiet, common=common)
     operations.add_update(sub, quiet=quiet, common=common)
     operations.add_upgrade(sub, quiet=quiet, common=common)
     operations.add_uninstall(sub, quiet=quiet, common=common)

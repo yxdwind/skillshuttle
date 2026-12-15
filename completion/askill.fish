@@ -51,6 +51,7 @@ set -l subcmds \
     publish 'Publish a skill from the central repo to a git repository' \
     verify 'Check skills against the agentskills.io spec' \
     watch  'Watch central repo; auto-sync changes' \
+    web    'Serve the local read-only web dashboard' \
     update 'Check/apply updates for tracked skills' \
     upgrade 'Upgrade the skillshuttle CLI itself from PyPI' \
     uninstall 'Remove skillshuttles own links from all products' \
@@ -79,6 +80,11 @@ complete -c askill -n '__askill_using_command && test (commandline -opc)[2] = in
 
 complete -c askill -n '__askill_using_command && test (commandline -opc)[2] = watch' \
     -l interval -d 'Poll/fallback seconds'
+
+complete -c askill -n '__askill_using_command && test (commandline -opc)[2] = web' \
+    -l port -d 'Port to bind on 127.0.0.1'
+complete -c askill -n '__askill_using_command && test (commandline -opc)[2] = web' \
+    -l no-browser -d 'Do not open the dashboard in a browser'
 
 complete -c askill -n '__askill_using_command && test (commandline -opc)[2] = update' \
     -l check -d 'Only check for updates, don'\''t apply'

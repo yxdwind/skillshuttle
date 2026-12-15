@@ -62,6 +62,22 @@ def add_audit(sub, *, quiet, common) -> None:
     )
 
 
+def add_web(sub, *, quiet, common) -> None:
+    """Register ``web`` (local read-only dashboard, v1.3.0)."""
+    p_web = sub.add_parser(
+        "web", help="Serve the local read-only web dashboard",
+        parents=[common],
+    )
+    p_web.add_argument(
+        "--port", type=int, default=0,
+        help="Port to bind on 127.0.0.1 (default: a random free port)",
+    )
+    p_web.add_argument(
+        "--no-browser", action="store_true",
+        help="Do not open the dashboard in a browser after starting",
+    )
+
+
 def add_watch(sub, *, quiet, common) -> None:
     """Register ``watch`` (flags unchanged from the monolithic parser)."""
     p_watch = sub.add_parser(

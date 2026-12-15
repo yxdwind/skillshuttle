@@ -11,7 +11,7 @@
 # and so on. Skill / product names are pulled from the live CLI.
 
 _askill_global_flags="--quiet -q --json"
-_askill_subcommands="status sync list install bundle get doctor rollback new publish remove pack adopt audit search verify watch update upgrade uninstall drift products version help"
+_askill_subcommands="status sync list install bundle get doctor rollback new publish remove pack adopt audit search verify watch web update upgrade uninstall drift products version help"
 
 # Pull the live list of installed skill names and product short names from the
 # CLI itself - this is the zero-dep equivalent of argcomplete's lazy
