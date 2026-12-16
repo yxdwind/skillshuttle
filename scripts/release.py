@@ -830,7 +830,8 @@ def wait_for_ci(sha: str, timeout_min: int) -> None:
         raise ReleaseError(f"CI did not report success within {timeout_min} minutes")
     print("    gh not authenticated - watching CI via the anonymous API "
           "(60 req/h cap)")
-    _anon_wait(lambda run: run.get("headSha", "").startswith(sha)
+    # REST API keys are snake_case (head_sha), unlike gh's --json camelCase
+    _anon_wait(lambda run: str(run.get("head_sha", "")).startswith(sha)
                and str(run.get("path", "")).endswith("ci.yml"),
                what="CI", timeout_min=timeout_min)
 
@@ -930,7 +931,7 @@ def wait_for_release_workflow(tag: str, timeout_min: int) -> None:
             f"the release workflow did not finish within {timeout_min} minutes")
     print("    gh not authenticated - watching the release workflow via the "
           "anonymous API (60 req/h cap)")
-    _anon_wait(lambda run: run.get("headBranch") == tag
+    _anon_wait(lambda run: str(run.get("head_branch", "")) == tag
                and str(run.get("path", "")).endswith("release.yml"),
                what="the release workflow", timeout_min=timeout_min)
 
