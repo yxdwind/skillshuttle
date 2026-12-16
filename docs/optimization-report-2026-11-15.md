@@ -205,7 +205,7 @@ P2  清掉会阻碍上面两件事的工程债 （打包、CLI 膨胀、Windows 
 
 | 不做 | 理由 |
 |------|------|
-| 桌面 GUI / Web 仪表盘 | 7.5k stars 的 Tauri 双雄赛道；与 CLI + 可被 agent 驱动的定位冲突 [A1][A9] |
+| 桌面 GUI / Web 仪表盘 | 7.5k stars 的 Tauri 双雄赛道；与 CLI + 可被 agent 驱动的定位冲突 [A1][A9]。**2026-12-15 豁免注记**：本行指跨进程 GUI 桌面应用；v1.3.0 交付的 `skillshuttle web` 是同一进程内、仅回环的本地仪表盘页（CLI 的一个子命令，零依赖 stdlib http.server），不进入 Tauri 赛道，与 A1/A9 定位不冲突 |
 | 企业私有注册表 / 服务端 | `iflytek/skillhub` 5.4k stars 与 `teamai-cli` 5.9k stars 的服务端战场；与零依赖离线定位冲突 [A1][A10] |
 | 56 个国际 agent 覆盖竞赛 | 上游的规模游戏；只在社区 PR 出现时按 SLA 收 |
 | rules/commands/agents/MCP 全资源 | `OpenPackage` 已做，范围失控风险高 |

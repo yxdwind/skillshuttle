@@ -1,0 +1,83 @@
+"""Real-browser smoke for ``skillshuttle web`` (dev tool, not a test).
+
+Start a dashboard first, e.g.:
+
+    uv run --with-editable . skillshuttle web --no-browser --read-only --port 8123
+
+then run this against it:
+
+    uv run --with playwright==1.63.0 python scripts/web_smoke.py [base_url] [--frames DIR]
+
+Uses the system Edge channel (no browser download needed). Asserts the
+matrix renders on real data, the batch-3 views work (clickable product
+headers, audit modal, switches strip) and the page JavaScript is
+console-error free. This caught the esc()-on-float bug that made the
+v1.3.0 page render nothing on real data. ``--frames`` saves screenshots
+for docs/demo-web.gif assembly.
+"""
+from __future__ import annotations
+
+import sys
+import time
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+BASE = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") \
+    else "http://127.0.0.1:8123"
+FRAMES = sys.argv[sys.argv.index("--frames") + 1] if "--frames" in sys.argv else None
+errors: list[str] = []
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(headless=True, channel="msedge")
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.on("pageerror", lambda e: errors.append(str(e)))
+
+    page.goto(BASE, wait_until="networkidle")
+    try:
+        page.wait_for_selector("#matrix tbody tr", timeout=15000)
+    except Exception:
+        print("CONSOLE ERRORS:", errors[:8])
+        print("POLLSTATE:", page.evaluate(
+            "document.querySelector('#pollstate').textContent"))
+        print("REFRESH ERR:", page.evaluate(
+            "refresh().then(() => document.querySelectorAll('#matrix tbody tr')"
+            ".length).catch(e => String(e))"))
+        raise
+    time.sleep(1.2)
+    rows = page.locator("#matrix tbody tr").count()
+    heads = page.locator("#headrow th.pcol").count()
+    switches = page.locator("#switchrow .sw").count()
+    print(f"matrix rows: {rows}, product headers: {heads}, switches: {switches}")
+    assert rows > 0, "matrix must render on real data"
+    assert heads > 0, "product column headers must be clickable"
+
+    if FRAMES:
+        Path(FRAMES).mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=f"{FRAMES}/f1-matrix.png")
+
+    page.locator("#matrix .score").first.click()
+    page.wait_for_selector("#modal:not([hidden]) .finding", timeout=10000)
+    print("audit modal findings:", page.locator("#modal .finding").count())
+    if FRAMES:
+        page.screenshot(path=f"{FRAMES}/f3-audit.png")
+    page.locator("#modal .close").click()
+    page.wait_for_selector("#modal[hidden]", state="attached", timeout=5000)
+
+    page.locator("#headrow th.pcol").first.click()
+    page.wait_for_selector("#modal:not([hidden]) table", timeout=10000)
+    print("product modal cells:", page.locator("#modal table td").count())
+    if FRAMES:
+        page.screenshot(path=f"{FRAMES}/f4-product.png")
+    page.keyboard.press("Escape")
+
+    browser.close()
+
+# a missing favicon 404s and shows up as a resource error - harmless noise
+errors = [e for e in errors if "favicon" not in e
+          and "Failed to load resource" not in e]
+if errors:
+    print("CONSOLE ERRORS:", errors[:5])
+    sys.exit(1)
+print("BROWSER-SMOKE-OK")
