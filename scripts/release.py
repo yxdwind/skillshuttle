@@ -82,6 +82,14 @@ SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 # the numbers job in .github/workflows/ci.yml.
 PYTEST_PIN = "pytest==9.2.0"
 
+# Lint/type gates: the local gate must see exactly what CI sees. Unpinned
+# `--with ruff` cost ~5.5 minutes of live resolution per release on a slow
+# network (v1.4.0) AND can drift from ci.yml's pinned versions - a new ruff
+# release could fail the gate locally while CI passes, or vice versa.
+# Bump in lockstep with .github/workflows/ci.yml.
+RUFF_PIN = "ruff==0.16.9"
+MYPY_PIN = "mypy==1.14.1"
+
 
 class ReleaseError(RuntimeError):
     """A release step failed in a way the operator has to look at."""
@@ -527,7 +535,8 @@ class Runner:
         # changes collection - 9.1.x collected 489, 9.2.0 collects 490, the
         # numbers gate then fails CI without any code change. Bump the pin
         # in lockstep with ci.yml's numbers job and re-run --sync-numbers.
-        spec = PYTEST_PIN if tool == "pytest" else tool
+        spec = {"pytest": PYTEST_PIN, "ruff": RUFF_PIN,
+                "mypy": MYPY_PIN}.get(tool, tool)
         if self.use_uv and shutil.which("uv"):
             return self._uv("--with", spec, tool, *args)
         return [sys.executable, "-m", tool, *args]
