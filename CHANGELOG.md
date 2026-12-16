@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## v1.4.0 (2026-12-16)
+
 ### Feat
 
 - **web**: batch 3 depth views (read-only, `docs/web-plan.md` §4) — clickable audit score opens a modal with verdict + full findings list; real clickable per-product column headers (fixing the batch-1 gap of 14 unnamed columns) open a drill-down modal sorted conflicts-first with conflict reasons and link methods; a switches strip reads the `skills` on/off map from each skills-switch product's `settings.json` (new `GET /api/settings`, locked/missing files surface as per-product errors instead of failing the payload)
