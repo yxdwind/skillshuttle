@@ -1,10 +1,11 @@
 name: Self-heal
 
 # The macOS hosted-runner pool intermittently leaves jobs queued until the
-# platform marks them failed with zero steps executed (documented in
-# ci-macos.yml; four occurrences on 2026-12-15 alone). This watcher detects
-# exactly that signature - a failed macOS job whose steps never ran - and
-# reruns the failed jobs ONCE.
+# platform marks them cancelled with zero steps executed (documented in
+# ci-macos.yml; 2026-12-15: four kills, 10-15 min after queueing, job
+# conclusion "cancelled" while the RUN concludes "failure"). This watcher
+# detects exactly that signature - a macOS job that ended failure-or-
+# cancelled having never executed a step - and reruns the failed jobs ONCE.
 #
 # Loop guard: the job only fires while the triggering run is on attempt 1,
 # so a rerun that fails again stays dead. A genuine test failure never gets
@@ -35,8 +36,8 @@ jobs:
           jobs="$(gh api "repos/${SLUG}/actions/runs/${RUN_ID}/jobs?per_page=100")"
           stalled="$(echo "$jobs" | jq '[.jobs[] | select(
               (.name | ascii_downcase | contains("macos"))
-              and .conclusion == "failure"
-              and ((.steps | length) == 0 or .started_at == .completed_at)
+              and (.conclusion == "failure" or .conclusion == "cancelled")
+              and ((.steps | length) == 0)
             )] | length')"
           echo "stalled macOS jobs: ${stalled}"
           if [ "${stalled}" -gt 0 ]; then
