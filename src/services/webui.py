@@ -618,6 +618,12 @@ def make_handler(status_cache: _StatusCache, version: str, *,
                 return {}
 
         def do_POST(self) -> None:
+            # Drain the request body BEFORE any response. Answering a POST
+            # whose body was never read closes the socket with unread inbound
+            # data, which Windows delivers as a connection RST - the client
+            # sees WinError 10053 instead of the 403/404 JSON (flaky, ~1 in
+            # 10 rejected writes, any Windows client).
+            body = self._body()
             if not self._host_ok():
                 return
             path = self.path.split("?", 1)[0]
@@ -626,7 +632,6 @@ def make_handler(status_cache: _StatusCache, version: str, *,
                 return
             if not self._write_gate():
                 return
-            body = self._body()
             if path == "/api/sync":
                 skill = body.get("skill") or None
                 expected_confirm = skill or "all"

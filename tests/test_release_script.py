@@ -25,9 +25,10 @@ SPEC.loader.exec_module(rel)
 
 
 def test_runner_pins_pytest_for_the_numbers_gate():
-    """The collected count feeds public numbers - the pytest spec must be
-    pinned in the uv path; the fallback path relies on the same pin in
-    ci.yml's numbers job."""
+    """The collected count feeds public numbers, and the lint/type gates
+    must see exactly what CI sees - pytest, ruff and mypy are pinned in the
+    uv path (bump in lockstep with ci.yml); the fallback path relies on the
+    same pins in ci.yml's numbers/lint jobs."""
     import sys as _sys
     from unittest.mock import patch as _patch
     runner = rel.Runner()
@@ -36,8 +37,11 @@ def test_runner_pins_pytest_for_the_numbers_gate():
             "uv", "run", "--with-editable", ".", "--with", rel.PYTEST_PIN,
             "pytest", "-q"]
         assert runner.command("ruff", "check") == [
-            "uv", "run", "--with-editable", ".", "--with", "ruff",
+            "uv", "run", "--with-editable", ".", "--with", rel.RUFF_PIN,
             "ruff", "check"]
+        assert runner.command("mypy", "src", "scripts") == [
+            "uv", "run", "--with-editable", ".", "--with", rel.MYPY_PIN,
+            "mypy", "src", "scripts"]
     fallback = rel.Runner(use_uv=False)
     assert fallback.command("pytest") == [_sys.executable, "-m", "pytest"]
 
