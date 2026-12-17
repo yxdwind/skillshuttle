@@ -28,6 +28,7 @@ from ...utils.filesystem import (
     _dirs_equivalent,
     backup_path_from_message,
     create_link,
+    is_safe_name,
     is_symlink_or_junction,
     remove_path,
     safe_child_path,
@@ -664,17 +665,38 @@ def remove_skill(skill_name: str, verbose: bool = True) -> list[str]:
     # CLI. Joining it blindly would let "../..." target any directory the
     # user can write. A skill name is one path component - reject anything
     # else before any path is built or deleted.
-    skill_dir = safe_child_path(_pkg.CENTRAL_DIR, skill_name)
-    if skill_dir is None:
+    if not is_safe_name(skill_name):
         if verbose:
             print(f"Invalid skill name (must be a single path component): {skill_name!r}")
         return []
-    if not skill_dir.exists():
-        if verbose:
-            print(f"Skill not found in central repo: {skill_name}")
-        return []
 
-    removed = []
+    removed: list[str] = []
+
+    # A central entry that is itself a link (a manual mklink/junction into
+    # the central repo) is removed as a link: shutil.rmtree refuses reparse
+    # points outright ("Cannot call rmtree on a symbolic link", Python
+    # 3.12+), and a link must never be deleted through its target. This
+    # branch runs BEFORE safe_child_path, whose resolve-containment check
+    # rejects any entry that resolves outside the central repo (field
+    # report 2026-12-16: `remove statechart` crashed in remove_skill's
+    # rmtree).
+    central_is_link = is_symlink_or_junction(_pkg.CENTRAL_DIR / skill_name)
+    if central_is_link:
+        if verbose:
+            print(f"  warning: central entry '{skill_name}' is a link, not a "
+                  f"real directory (a manual mklink/junction?) - removing the "
+                  f"link only; the link target is untouched")
+        remove_path(_pkg.CENTRAL_DIR / skill_name)
+    else:
+        skill_dir = safe_child_path(_pkg.CENTRAL_DIR, skill_name)
+        if skill_dir is None:
+            if verbose:
+                print(f"Invalid skill name (must be a single path component): {skill_name!r}")
+            return []
+        if not skill_dir.exists():
+            if verbose:
+                print(f"Skill not found in central repo: {skill_name}")
+            return []
 
     for p in _pkg.PRODUCTS:
         if p["sync_method"] in ("native", "pack"):
@@ -702,7 +724,9 @@ def remove_skill(skill_name: str, verbose: bool = True) -> list[str]:
         ):
             removed.append(f"{p['short']}-settings")
 
-    shutil.rmtree(skill_dir)
+    if not central_is_link:
+        assert skill_dir is not None  # set in the non-link branch above
+        shutil.rmtree(skill_dir)
     removed.append("central")
 
     # v0.8.0: drop source-tracking entry as well

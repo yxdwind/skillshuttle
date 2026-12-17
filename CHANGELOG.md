@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fix
 
+- **sync**: `remove` crashed with "Cannot call rmtree on a symbolic link" when the central entry itself was a link (a manual mklink/junction into the central repo) - Python 3.12+ refuses reparse points outright, so the crash fired after the product links were already removed, leaving a half-done state. A central link is now removed as a link (target untouched) with a visible warning, detected before the resolve-containment gate that used to reject such entries as an "Invalid skill name"; real central directories keep the plain rmtree semantics. Field report: `askill remove statechart` on 2026-12-16
 - **web**: rejected write POSTs (wrong token, unknown route) could abort the client's connection instead of delivering the 403/404 JSON on Windows - the server responded without draining the request body, so the socket closed with unread inbound data and the OS sent a RST (WinError 10053, flaky ~1 in 10 rejected writes). The body is now drained before any response; found because the same failure showed up as a cross-platform CI flake
 
 ## v1.4.0 (2026-12-16)

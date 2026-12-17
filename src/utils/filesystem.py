@@ -265,6 +265,25 @@ def copy_skill(src: Path, dst: Path) -> None:
     shutil.copytree(src, dst)
 
 
+def is_safe_name(name: str) -> bool:
+    """True when *name* is exactly one safe path component.
+
+    The component check of :func:`safe_child_path`, exposed separately for
+    callers that must distinguish "bad name" from "resolves outside the
+    base" (e.g. a central entry that is itself a link resolving elsewhere).
+    """
+    if not name or name in (".", ".."):
+        return False
+    candidate = Path(name)
+    if candidate.is_absolute() or candidate.name != name or candidate.drive or candidate.root:
+        return False
+    # four independent rejection rules - collapsing the last pair into one
+    # negated expression (SIM103) would hide which rule fired
+    if os.sep in name or (os.altsep and os.altsep in name):  # noqa: SIM103
+        return False
+    return True
+
+
 def safe_child_path(base: Path, name: str) -> Path | None:
     """Join *name* under *base*, or return None if it could escape *base*.
 
@@ -280,12 +299,7 @@ def safe_child_path(base: Path, name: str) -> Path | None:
     that is itself a junction is handled consistently.
     """
     base = Path(base)
-    if not name or name in (".", ".."):
-        return None
-    candidate = Path(name)
-    if candidate.is_absolute() or candidate.name != name or candidate.drive or candidate.root:
-        return None
-    if os.sep in name or (os.altsep and os.altsep in name):
+    if not is_safe_name(name):
         return None
     try:
         resolved = (base / name).resolve()

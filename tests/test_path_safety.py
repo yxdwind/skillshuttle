@@ -7,6 +7,8 @@ anything outside the central repository.
 """
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 
 import agent_skill_manager.services.auto_adopt as aamod
@@ -66,6 +68,52 @@ def test_remove_skill_rejects_traversal_without_deleting(tmp_path, monkeypatch, 
     assert engine.remove_skill("../victim") == []
     assert (victim / "keep.txt").read_text(encoding="utf-8") == "keep"
     assert "Invalid skill name" in capsys.readouterr().out
+
+
+def _make_link(link, target):
+    """Junction on Windows (no admin rights needed), symlink elsewhere."""
+    if sys.platform == "win32":
+        result = subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(link), str(target)],
+            capture_output=True, text=True, encoding="utf-8",
+            errors="replace", check=False)
+        assert result.returncode == 0, result.stdout + result.stderr
+    else:
+        os.symlink(target, link)
+
+
+def test_remove_skill_central_link_removed_as_link(tmp_path, monkeypatch, capsys):
+    """A central entry that is itself a link must be removed as a link -
+    never through rmtree (Python 3.12+ refuses reparse points with
+    'Cannot call rmtree on a symbolic link') and never through its target
+    (field report: `remove statechart` crashed this way on 2026-12-16)."""
+    central = tmp_path / "central"
+    central.mkdir()
+    real = tmp_path / "real-statechart"
+    real.mkdir()
+    (real / "SKILL.md").write_text("x", encoding="utf-8")
+    link = central / "statechart"
+    _make_link(link, real)
+    monkeypatch.setattr(engine._pkg, "CENTRAL_DIR", central)
+    monkeypatch.setattr(engine._pkg, "PRODUCTS", [])
+
+    assert engine.remove_skill("statechart") == ["central"]
+    assert not link.exists()
+    assert (real / "SKILL.md").read_text(encoding="utf-8") == "x"
+    assert "warning" in capsys.readouterr().out
+
+
+def test_remove_skill_central_real_dir_uses_rmtree(tmp_path, monkeypatch):
+    """Real central directories keep the plain rmtree semantics (no
+    warning, directory fully removed)."""
+    central = tmp_path / "central"
+    (central / "statechart").mkdir(parents=True)
+    (central / "statechart" / "SKILL.md").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(engine._pkg, "CENTRAL_DIR", central)
+    monkeypatch.setattr(engine._pkg, "PRODUCTS", [])
+
+    assert engine.remove_skill("statechart") == ["central"]
+    assert not (central / "statechart").exists()
 
 
 def test_adopt_one_rejects_traversal(tmp_path):
