@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Fix
+
+- **web**: rejected write POSTs (wrong token, unknown route) could abort the client's connection instead of delivering the 403/404 JSON on Windows - the server responded without draining the request body, so the socket closed with unread inbound data and the OS sent a RST (WinError 10053, flaky ~1 in 10 rejected writes). The body is now drained before any response; found because the same failure showed up as a cross-platform CI flake
+
 ## v1.4.0 (2026-12-16)
 
 ### Feat
