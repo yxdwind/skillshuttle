@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## v1.4.1 (2026-12-20)
+
 ### Fix
 
 - **sources**: `rollback`/`update`/`snapshot`/`check-update` accepted traversal names (`skillshuttle rollback ../../x`) and joined them into `shutil.move`/`rmtree`/`copytree` against paths outside the central repo - a directory containing a `last/` subdir could be moved into a dying temp dir (data destruction), the same class the Socket audit fixed for remove/adopt/undo but missed here; all four entry points now gate on `is_safe_name`
