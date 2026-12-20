@@ -30,6 +30,7 @@ import time
 from pathlib import Path
 
 from ..config.products import CENTRAL_DIR
+from ..utils.filesystem import remove_path
 from .audit import analyze_skill_dir
 from .spec import check_spec, product_frontmatter_issues
 
@@ -238,7 +239,7 @@ def publish_skill(
             for p in list(workdir.iterdir()):
                 if p.name == ".git":
                     continue
-                shutil.rmtree(p) if p.is_dir() else p.unlink()
+                remove_path(p)
         dest.mkdir(parents=True, exist_ok=True)
         for item in skill_dir.iterdir():
             target = dest / item.name

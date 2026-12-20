@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 from ..config.products import CENTRAL_DIR
+from ..utils.filesystem import is_safe_name
 
 SOURCES_FILE = CENTRAL_DIR / ".askill-sources.json"
 
@@ -99,6 +100,8 @@ def check_update(skill_name: str) -> dict:
     status: tracked | untracked | missing | up-to-date | update-available | error
     """
     sources = load_sources()
+    if not is_safe_name(skill_name):
+        return {"skill": skill_name, "status": "untracked"}
     info = sources.get(skill_name)
     if not info:
         return {"skill": skill_name, "status": "untracked"}
@@ -152,6 +155,8 @@ def snapshot_skill(skill_name: str) -> Path | None:
     """
     import shutil
 
+    if not is_safe_name(skill_name):
+        return None
     skill_dir = CENTRAL_DIR / skill_name
     if not skill_dir.exists():
         return None
@@ -188,6 +193,10 @@ def rollback_skill(skill_name: str, verbose: bool = True) -> bool:
     import shutil
     import tempfile
 
+    if not is_safe_name(skill_name):
+        if verbose:
+            print(f"Invalid skill name (must be a single path component): {skill_name!r}")
+        return False
     snap = _versions_root() / skill_name / "last"
     if not snap.exists():
         if verbose:
@@ -217,6 +226,10 @@ def update_skill(skill_name: str, verbose: bool = True) -> bool:
     import shutil
     import tempfile
 
+    if not is_safe_name(skill_name):
+        if verbose:
+            print(f"Invalid skill name (must be a single path component): {skill_name!r}")
+        return False
     sources = load_sources()
     info = sources.get(skill_name)
     if not info:

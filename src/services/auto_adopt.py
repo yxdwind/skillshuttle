@@ -246,7 +246,7 @@ def undo(
     central_dir = Path(plan["central_path"])
     if central_dir.exists():
         try:
-            shutil.rmtree(central_dir)
+            remove_path(central_dir)
             removed.append(str(central_dir))
         except OSError as exc:
             return {"ok": False, "error": str(exc), "removed": removed}

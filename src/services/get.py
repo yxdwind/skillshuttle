@@ -15,6 +15,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from ..utils.filesystem import remove_path
 from .sync.install import _report_clone_failure, _shallow_clone
 
 __all__ = ["get_skill"]
@@ -76,7 +77,7 @@ def _get_local(src: Path, *, to_dir: bool, list_only: bool) -> int:
     if to_dir:
         out = Path(tempfile.gettempdir()) / "skillshuttle-get" / skill_dir.name
         if out.exists():
-            shutil.rmtree(out)
+            remove_path(out)
         out.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(skill_dir, out)
         print(f"Borrowed to: {out}")
@@ -148,7 +149,7 @@ def get_skill(
         if to_dir:
             out = Path(tempfile.gettempdir()) / "skillshuttle-get" / skill_dir.name
             if out.exists():
-                shutil.rmtree(out)
+                remove_path(out)
             out.parent.mkdir(parents=True, exist_ok=True)
             shutil.copytree(skill_dir, out)
             print(f"Borrowed to: {out}")

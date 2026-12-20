@@ -116,6 +116,29 @@ def test_remove_skill_central_real_dir_uses_rmtree(tmp_path, monkeypatch):
     assert not (central / "statechart").exists()
 
 
+def test_sources_traversal_rejected_without_touching_victim(tmp_path, monkeypatch):
+    """rollback/update/snapshot must not join traversal names into
+    destructive operations - rollback's join reaches shutil.move and
+    rmtree outside the central repo (field audit 2026-12-17, the same
+    class the Socket audit fixed for remove/adopt/undo)."""
+    import agent_skill_manager.services.sources as sources_mod
+
+    central = tmp_path / "central"
+    central.mkdir()
+    victim = tmp_path / "victim"
+    (victim / "last").mkdir(parents=True)
+    (victim / "keep.txt").write_text("keep", encoding="utf-8")
+    monkeypatch.setattr(sources_mod, "CENTRAL_DIR", central)
+
+    assert sources_mod.snapshot_skill("../../victim") is None
+    assert sources_mod.rollback_skill("../../victim") is False
+    assert sources_mod.update_skill("../../victim") is False
+    assert sources_mod.check_update("../../victim")["status"] == "untracked"
+    assert (victim / "keep.txt").read_text(encoding="utf-8") == "keep"
+    assert (victim / "last").exists()
+    assert not (central / "victim").exists()
+
+
 def test_adopt_one_rejects_traversal(tmp_path):
     """A crafted candidate name must not copy outside the central repo."""
     central = tmp_path / "central"
