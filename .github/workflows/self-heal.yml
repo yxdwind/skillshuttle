@@ -33,15 +33,29 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
           SLUG: ${{ github.repository }}
         run: |
-          jobs="$(gh api "repos/${SLUG}/actions/runs/${RUN_ID}/jobs?per_page=100")"
+          # Self-diagnosing: every failure prints its payload excerpt into the
+          # step summary (the 2026-12-21 runs failed invisibly - exit 1 with
+          # no annotation beyond the exit code - because gh/jq errors were
+          # swallowed by -e pipefail before any echo).
+          jobs="$(gh api "repos/${SLUG}/actions/runs/${RUN_ID}/jobs?per_page=100")" || {
+            echo "::error::gh api failed - the raw output above"
+            exit 1
+          }
           stalled="$(echo "$jobs" | jq '[.jobs[] | select(
               (.name | ascii_downcase | contains("macos"))
               and (.conclusion == "failure" or .conclusion == "cancelled")
               and ((.steps | length) == 0)
-            )] | length')"
+            )] | length')" || {
+            echo "::error::jq failed - payload head:"
+            echo "$jobs" | head -c 600
+            exit 1
+          }
           echo "stalled macOS jobs: ${stalled}"
           if [ "${stalled}" -gt 0 ]; then
-            gh run rerun "${RUN_ID}" --failed
+            gh run rerun "${RUN_ID}" --failed || {
+              echo "::error::gh run rerun failed for run ${RUN_ID}"
+              exit 1
+            }
             echo "rerun requested for run ${RUN_ID} (attempt was 1)"
           else
             echo "no stalled macOS job - genuine failure, leaving it alone"
