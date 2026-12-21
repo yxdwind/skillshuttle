@@ -845,6 +845,66 @@ def wait_for_ci(sha: str, timeout_min: int) -> None:
                what="CI", timeout_min=timeout_min)
 
 
+def _gh_token() -> str:
+    """The stored github.com credential (``git credential fill``), or ''.
+
+    The [8/8] fallback authenticates the REST release creation with the
+    same token the manual flow used for v1.3.0/v1.4.0/v1.4.1.
+    """
+    fill = subprocess.run(
+        ["git", "credential", "fill"],
+        input="protocol=https\nhost=github.com\n\n",
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    for line in (fill.stdout or "").splitlines():
+        if line.startswith("password="):
+            return line.split("=", 1)[1]
+    return ""
+
+
+def create_release_via_api(tag: str, title: str, notes_path: Path,
+                           pyz: Path) -> None:
+    """[8/8] fallback when gh is unusable: REST release creation plus the
+    .pyz upload through uploads.github.com (a different host from the API).
+
+    The paths in the notes stay verbatim; the payload is what the manual
+    flow shipped for v1.3.0/v1.4.0/v1.4.1.
+    """
+    import urllib.request
+
+    token = _gh_token()
+    if not token:
+        raise ReleaseError(
+            "gh is not authenticated and no stored github.com credential was "
+            f"found - create the Release manually from the tag {tag}")
+    slug = _origin_slug()
+    if not slug:
+        raise ReleaseError("the origin remote does not name a GitHub slug - "
+                           "cannot create the Release via the API")
+    headers = {"User-Agent": "skillshuttle-release",
+               "Accept": "application/vnd.github+json",
+               "Authorization": f"Bearer {token}"}
+    payload = json.dumps({
+        "tag_name": tag,
+        "name": title,
+        "body": notes_path.read_text(encoding="utf-8"),
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        f"https://api.github.com/repos/{slug}/releases",
+        headers=headers, data=payload, method="POST")
+    with urllib.request.urlopen(request, timeout=60) as response:
+        release = json.loads(response.read().decode("utf-8"))
+    upload = urllib.request.Request(
+        f"https://uploads.github.com/repos/{slug}/releases/{release['id']}"
+        f"/assets?name={pyz.name}",
+        headers={**headers, "Content-Type": "application/octet-stream"},
+        data=pyz.read_bytes(), method="POST")
+    with urllib.request.urlopen(upload, timeout=180) as response:
+        asset = json.loads(response.read().decode("utf-8"))
+    print(f"    GitHub Release created: {release.get('html_url')}")
+    print(f"    asset uploaded: {asset['name']} ({asset['size']} bytes)")
+
+
 def build_zipapp(out_dir: Path, version: str) -> Path:
     """Build the single-file ``skillshuttle-<version>.pyz`` release asset.
 
@@ -1362,11 +1422,18 @@ def main(argv: list[str] | None = None) -> int:
         notes_path.write_text(notes, encoding="utf-8", newline="")
         pyz = build_zipapp(work, version)
         smoke_zipapp(pyz)
-        subprocess.run(
-            ["gh", "release", "create", tag, "--title", release_title(section, version),
-             "--notes-file", str(notes_path), "--verify-tag", str(pyz)],
-            cwd=str(REPO), check=True, capture_output=True, text=True,
-        )
+        if gh_available():
+            subprocess.run(
+                ["gh", "release", "create", tag, "--title",
+                 release_title(section, version),
+                 "--notes-file", str(notes_path), "--verify-tag", str(pyz)],
+                cwd=str(REPO), check=True, capture_output=True, text=True,
+            )
+        else:
+            print("    gh not authenticated - creating the Release via the "
+                  "REST API")
+            create_release_via_api(tag, release_title(section, version),
+                                   notes_path, pyz)
 
         print(f"\nv{version} is out: PyPI, the git tag and the GitHub Release all exist.")
         print("reminders: add the release row to docs/metrics.md and the recheck")

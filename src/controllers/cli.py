@@ -409,9 +409,9 @@ def _print_install(source, sync=False, audit=False, no_audit=False, *, quiet=Fal
     return 0 if ok else 1
 
 
-def _print_remove(skill_name, *, quiet=False):
-    """Remove a skill and print results."""
-    remove_skill(skill_name, verbose=not quiet)
+def _print_remove(skill_name, *, quiet=False, dry_run=False):
+    """Remove a skill and print results (or just print the plan)."""
+    remove_skill(skill_name, verbose=not quiet, dry_run=dry_run)
 
 
 def _print_pack(skill_name=None, *, quiet=False):
@@ -1437,7 +1437,8 @@ _HANDLERS: dict[str, Callable[[argparse.Namespace], int | None]] = {
     "get": _cmd_get,
     "doctor": _cmd_doctor,
     "rollback": _cmd_rollback,
-    "remove": lambda a: _print_remove(a.skill_name, quiet=a.quiet),
+    "remove": lambda a: _print_remove(a.skill_name, quiet=a.quiet,
+                                      dry_run=getattr(a, "dry_run", False)),
     "pack": lambda a: _print_pack(skill_name=a.skill_name, quiet=a.quiet),
     "adopt": lambda a: _print_adopt(
         a.platform_short.lower() if a.platform_short else None,

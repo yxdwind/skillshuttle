@@ -12,7 +12,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-0078D4?logo=linux&logoColor=white)](https://github.com/yxdwind/skillshuttle)
 [![License](https://img.shields.io/badge/License-MIT-22c55e?logo=opensourceinitiative&logoColor=white)](LICENSE)
-[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-616-22c55e)](tests/)
+[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-618-22c55e)](tests/)
 [![skills.sh](https://skills.sh/b/yxdwind/skillshuttle)](https://skills.sh/yxdwind/skillshuttle)
 [![Products](https://img.shields.io/badge/Products-14%20supported-8b5cf6)](#supported-products-14)
 
@@ -177,7 +177,7 @@ After installing, the `skillshuttle` command is on your PATH. To let an agent ma
 | `verify [skill]` | Check skills against the agentskills.io spec plus per-product frontmatter requirements; `--format github` for CI | [skills.sh ecosystem](#skillssh-ecosystem) |
 | `new <skill>` | Scaffold a new skill; `--target` pre-fills frontmatter for a product | [Extend it](#extend-it) |
 | `publish <skill>` | Gate-check a skill and publish it to a git repo; `--push` actually pushes | [skills.sh ecosystem](#skillssh-ecosystem) |
-| `remove <skill>` | Remove a skill from every product (the central repo keeps it) | — |
+| `remove <skill>` | Remove the product links and the central copy (real directories on the product side are kept); `--dry-run` prints the plan | — |
 | `bundle` | Export `askill-manifest.json`; `install --manifest` aligns a machine to it | [Team and multi-machine](#team-and-multi-machine) |
 | `products` | List supported products; `--json --paths` exports the portable path declaration | — |
 | `upgrade` | Upgrade the skillshuttle CLI itself; `--check` only compares | [Core workflows](#update--upgrade-skills-upgrade--upgrade-the-tool) |
@@ -356,7 +356,7 @@ skillshuttle/
 │   ├── controllers/cli.py        # CLI commands (24 commands)
 │   ├── models/ · services/ · utils/   # data models / business logic / filesystem and event watching
 ├── completion/                   # bash / zsh / fish completion scripts
-└── tests/                        # 616 tests (43 files)
+└── tests/                        # 618 tests (43 files)
 ```
 
 ## Contributing

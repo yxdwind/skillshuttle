@@ -54,6 +54,7 @@ _askill_complete() {
             bundle)       flags="$flags --output --external-only" ;;
             get)          flags="$flags --dir --list" ;;
             doctor)       flags="$flags --fix --apply" ;;
+            remove)       flags="$flags --dry-run" ;;
             rollback)     flags="$flags --list" ;;
             watch)        flags="$flags --interval" ;;
             web)          flags="$flags --port --no-browser --read-only" ;;

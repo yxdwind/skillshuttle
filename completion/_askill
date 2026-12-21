@@ -85,7 +85,13 @@ case $state in
         _arguments -s $_askill_global_flags
         ret=0
         ;;
-      remove|pack|verify)
+      remove)
+        _arguments -s $_askill_global_flags \
+          '--dry-run[Print the removal plan without deleting anything]' \
+          '1:skill name:_askill_refresh_dynamic && print -r -- ${_askill_skill_names[@]}'
+        ret=0
+        ;;
+      pack|verify)
         _arguments -s $_askill_global_flags \
           '1:skill name:_askill_refresh_dynamic && print -r -- ${_askill_skill_names[@]}'
         ret=0

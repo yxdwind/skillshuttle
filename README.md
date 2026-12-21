@@ -12,7 +12,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-0078D4?logo=linux&logoColor=white)](https://github.com/yxdwind/skillshuttle)
 [![License](https://img.shields.io/badge/License-MIT-22c55e?logo=opensourceinitiative&logoColor=white)](LICENSE)
-[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-616-22c55e)](tests/)
+[![CI](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml/badge.svg)](https://github.com/yxdwind/skillshuttle/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/Tests-618-22c55e)](tests/)
 [![skills.sh](https://skills.sh/b/yxdwind/skillshuttle)](https://skills.sh/yxdwind/skillshuttle)
 [![Products](https://img.shields.io/badge/Products-14%20supported-8b5cf6)](#支持的产品14-个)
 
@@ -168,7 +168,7 @@ skillshuttle-<version>-windows.exe status      # Windows（macOS/Linux 同名无
 | `verify [skill]` | 按 agentskills.io 规范 + 各产品 frontmatter 要求检查；`--format github` 供 CI | [skills.sh 生态](#skillssh-生态) |
 | `new <skill>` | 脚手架新建 skill；`--target` 按产品要求预填 frontmatter | [二次开发](#二次开发) |
 | `publish <skill>` | 门禁校验后发布到 git 仓库；`--push` 实发 | [skills.sh 生态](#skillssh-生态) |
-| `remove <skill>` | 从所有产品移除 skill（中央仓库保留） | — |
+| `remove <skill>` | 从所有产品移除链接并删除中央副本（产品侧真实目录保留）；`--dry-run` 只打印计划 | — |
 | `bundle` | 导出 `askill-manifest.json` 清单；`install --manifest` 一键对齐 | [团队与多机](#团队与多机) |
 | `products` | 列出支持的产品；`--json --paths` 导出可移植路径声明 | — |
 | `upgrade` | 升级 skillshuttle 本体；`--check` 只对比不升级 | [核心场景](#update--升级技能upgrade--升级工具本身) |
@@ -347,7 +347,7 @@ skillshuttle/
 │   ├── controllers/cli.py        # CLI 命令（24 commands）
 │   ├── models/ · services/ · utils/   # 数据模型 / 业务逻辑 / 文件系统与事件监听
 ├── completion/                   # bash / zsh / fish 补全脚本
-└── tests/                        # 616 个测试（43 个文件）
+└── tests/                        # 618 个测试（43 个文件）
 ```
 
 ## 贡献

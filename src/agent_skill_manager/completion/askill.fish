@@ -99,6 +99,9 @@ complete -c askill -n '__askill_using_command && test (commandline -opc)[2] = un
 complete -c askill -n '__askill_using_command && test (commandline -opc)[2] = uninstall' \
     -l yes -d 'Skip the confirmation prompt'
 
+complete -c askill -n '__askill_using_command && test (commandline -opc)[2] = remove' \
+    -l dry-run -d 'Print the removal plan without deleting anything'
+
 complete -c askill -n '__askill_using_command && test (commandline -opc)[2] = bundle' \
     -l output -d 'Manifest path'
 complete -c askill -n '__askill_using_command && test (commandline -opc)[2] = bundle' \

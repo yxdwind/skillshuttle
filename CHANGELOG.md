@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Feat
+
+- **sync**: `remove --dry-run` prints the removal plan (product links, settings switches, central entry - link-shaped entries named as link removals) without deleting anything, matching `uninstall --dry-run`; the completion scripts (zsh/bash/fish) ship the flag
+- **release**: the [8/8] GitHub Release step falls back to the REST API (`git credential fill` auth, .pyz upload via uploads.github.com) when gh is unusable - v1.4.1 was the first release where the pipeline ran [1/8]-[7/8] fully automatically; this closes the last manual step
+
+### Fix
+
+- **docs**: the README's `remove` row claimed the central repo is kept - it is deleted (that is `uninstall`'s contract, not `remove`'s); the row now states the real behavior
+
 ## v1.4.1 (2026-12-20)
 
 ### Fix

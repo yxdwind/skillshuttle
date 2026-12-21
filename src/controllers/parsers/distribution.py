@@ -114,6 +114,8 @@ def add_remove(sub, *, quiet, common) -> None:
         parents=[quiet],
     )
     p_remove.add_argument("skill_name")
+    p_remove.add_argument("--dry-run", action="store_true",
+                          help="Print the removal plan without deleting anything")
 
 
 def add_pack(sub, *, quiet, common) -> None:

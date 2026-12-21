@@ -651,15 +651,17 @@ def _sync_extra_dirs(
             elif verbose:
                 print(f"  {p['short']:>10}: extra FAIL ({method2})")
 
-def remove_skill(skill_name: str, verbose: bool = True) -> list[str]:
+def remove_skill(skill_name: str, verbose: bool = True,
+                 dry_run: bool = False) -> list[str]:
     """Remove a skill from central repo and all products.
 
     Args:
         skill_name: Name of the skill to remove.
         verbose: Print progress messages.
+        dry_run: Print the plan without deleting anything.
 
     Returns:
-        List of locations where the skill was removed.
+        List of locations where the skill was removed (or would be).
     """
     # Path-safety gate (Socket audit, 2026-12-12): skill_name comes from the
     # CLI. Joining it blindly would let "../..." target any directory the
@@ -686,7 +688,10 @@ def remove_skill(skill_name: str, verbose: bool = True) -> list[str]:
             print(f"  warning: central entry '{skill_name}' is a link, not a "
                   f"real directory (a manual mklink/junction?) - removing the "
                   f"link only; the link target is untouched")
-        remove_path(_pkg.CENTRAL_DIR / skill_name)
+        if dry_run:
+            print(f"  would remove link: {_pkg.CENTRAL_DIR / skill_name}")
+        else:
+            remove_path(_pkg.CENTRAL_DIR / skill_name)
     else:
         skill_dir = safe_child_path(_pkg.CENTRAL_DIR, skill_name)
         if skill_dir is None:
@@ -708,34 +713,50 @@ def remove_skill(skill_name: str, verbose: bool = True) -> list[str]:
 
         link_path = safe_child_path(target, skill_name)
         if link_path is not None and (link_path.exists() or link_path.is_symlink()):
-            remove_path(link_path)
+            if dry_run:
+                print(f"  would remove link: {link_path}")
+            else:
+                remove_path(link_path)
             removed.append(p["short"])
 
         for d in get_all_product_dirs(p)[1:]:
             link_path = safe_child_path(d, skill_name)
             if link_path is not None and (link_path.exists() or link_path.is_symlink()):
-                remove_path(link_path)
+                if dry_run:
+                    print(f"  would remove link: {link_path}")
+                else:
+                    remove_path(link_path)
                 removed.append(f"{p['short']}-alt")
 
         if (
             p.get("settings_file")
             and p.get("settings_mode") == "skills-switch"
-            and _disable_in_settings(p["settings_file"], skill_name)
         ):
-            removed.append(f"{p['short']}-settings")
+            if dry_run:
+                print(f"  would disable in settings.json: {p['settings_file']}")
+            elif _disable_in_settings(p["settings_file"], skill_name):
+                removed.append(f"{p['short']}-settings")
 
     if not central_is_link:
         assert skill_dir is not None  # set in the non-link branch above
-        shutil.rmtree(skill_dir)
+        if dry_run:
+            print(f"  would rmtree: {skill_dir}")
+        else:
+            shutil.rmtree(skill_dir)
     removed.append("central")
 
     # v0.8.0: drop source-tracking entry as well
-    try:
-        from ..sources import remove_source
-        remove_source(skill_name)
-    except Exception:
-        pass
+    if not dry_run:
+        try:
+            from ..sources import remove_source
+            remove_source(skill_name)
+        except Exception:
+            pass
 
     if verbose:
-        print(f"Removed '{skill_name}' from: {', '.join(removed)}")
+        if dry_run:
+            print(f"Dry-run plan for '{skill_name}' (nothing deleted): "
+                  f"{', '.join(removed)}")
+        else:
+            print(f"Removed '{skill_name}' from: {', '.join(removed)}")
     return removed

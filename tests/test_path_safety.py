@@ -186,3 +186,46 @@ def test_undo_plan_ignores_a_poisoned_ledger_name(tmp_path):
     (central / aamod.AUDIT_FILE).write_text(
         __import__("json").dumps(ledger), encoding="utf-8")
     assert aamod.undo_plan("../victim", central=central, products=[]) is None
+
+def test_remove_dry_run_deletes_nothing(tmp_path, monkeypatch, capsys):
+    """--dry-run prints the plan (central + would-be product links) and
+    leaves every byte on disk."""
+    central = tmp_path / "central"
+    (central / "statechart").mkdir(parents=True)
+    (central / "statechart" / "SKILL.md").write_text("x", encoding="utf-8")
+    pdir = tmp_path / "product"
+    (pdir / "statechart").mkdir(parents=True)
+    (pdir / "statechart" / "SKILL.md").write_text("x", encoding="utf-8")
+    fake = {"short": "fakeprod", "sync_method": "symlink"}
+    monkeypatch.setattr(engine._pkg, "CENTRAL_DIR", central)
+    monkeypatch.setattr(engine._pkg, "PRODUCTS", [fake])
+    monkeypatch.setattr(engine._pkg, "get_product_path",
+                        lambda p: pdir, raising=False)
+
+    assert engine.remove_skill("statechart", dry_run=True) == [
+        "fakeprod", "central"]
+    assert (central / "statechart" / "SKILL.md").exists()
+    assert (pdir / "statechart" / "SKILL.md").exists()
+    out = capsys.readouterr().out
+    assert "would remove link" in out or "would rmtree" in out
+    assert "Dry-run plan" in out and "nothing deleted" in out
+
+
+def test_remove_dry_run_central_link_left_in_place(tmp_path, monkeypatch, capsys):
+    """The link-shaped central entry survives a dry run too (the plan
+    names it as a link removal)."""
+    central = tmp_path / "central"
+    central.mkdir()
+    real = tmp_path / "real-statechart"
+    real.mkdir()
+    (real / "SKILL.md").write_text("x", encoding="utf-8")
+    link = central / "statechart"
+    _make_link(link, real)
+    monkeypatch.setattr(engine._pkg, "CENTRAL_DIR", central)
+    monkeypatch.setattr(engine._pkg, "PRODUCTS", [])
+
+    assert engine.remove_skill("statechart", dry_run=True) == ["central"]
+    assert link.exists()
+    assert (real / "SKILL.md").exists()
+    assert "would remove link" in capsys.readouterr().out
+
