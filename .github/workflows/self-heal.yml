@@ -52,8 +52,13 @@ jobs:
           }
           echo "stalled macOS jobs: ${stalled}"
           if [ "${stalled}" -gt 0 ]; then
-            gh run rerun "${RUN_ID}" --failed || {
-              echo "::error::gh run rerun failed for run ${RUN_ID}"
+            # REST instead of `gh run rerun --failed`: the 2026-12-22 trigger
+            # showed gh failing invisibly here; the raw HTTP status names the
+            # cause (202 accepted / 403 permissions / 409 state conflict).
+            code="$(curl -s -o /tmp/rerun-body -w '%{http_code}' -X POST               -H "Authorization: Bearer ${GH_TOKEN}"               -H "Accept: application/vnd.github+json"               "https://api.github.com/repos/${SLUG}/actions/runs/${RUN_ID}/rerun-failed-jobs")" || true
+            echo "rerun-failed-jobs HTTP ${code}: $(head -c 200 /tmp/rerun-body 2>/dev/null)"
+            [ "${code}" = "202" ] || {
+              echo "::error::rerun-failed-jobs returned HTTP ${code} (see above)"
               exit 1
             }
             echo "rerun requested for run ${RUN_ID} (attempt was 1)"
