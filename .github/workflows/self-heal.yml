@@ -57,7 +57,10 @@ jobs:
             # cause (202 accepted / 403 permissions / 409 state conflict).
             code="$(curl -s -o /tmp/rerun-body -w '%{http_code}' -X POST               -H "Authorization: Bearer ${GH_TOKEN}"               -H "Accept: application/vnd.github+json"               "https://api.github.com/repos/${SLUG}/actions/runs/${RUN_ID}/rerun-failed-jobs")" || true
             echo "rerun-failed-jobs HTTP ${code}: $(head -c 200 /tmp/rerun-body 2>/dev/null)"
-            [ "${code}" = "202" ] || {
+            # the rerun endpoints answer 201 (accepted), not 202 - the first
+            # production trigger DID rerun (attempt 2 appeared) and was then
+            # flagged failed by this very line
+            [ "${code}" = "201" ] || [ "${code}" = "202" ] || {
               echo "::error::rerun-failed-jobs returned HTTP ${code} (see above)"
               exit 1
             }
