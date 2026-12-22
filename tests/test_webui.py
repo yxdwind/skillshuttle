@@ -47,6 +47,9 @@ def fake_services(tmp_path, monkeypatch):
     central.mkdir()
     for name in ("alpha", "beta"):
         (central / name).mkdir()
+    (central / "alpha" / "SKILL.md").write_text(
+        "---\nname: alpha\ndescription: Test fixture skill for alpha scenarios\n---\n",
+        encoding="utf-8")
     monkeypatch.setattr(prod_mod, "CENTRAL_DIR", central)
 
 
@@ -112,6 +115,17 @@ def test_status_matrix_contract(server):
                  "audit_avg": 100.0, "audited": 2}
     assert data["conflicts"] == [{"skill": "beta", "product": "autoclaw2",
                                   "reason": ROWS[2]["reason"]}]
+
+
+def test_status_payload_carries_descriptions(server):
+    """The matrix must answer "when do I use this?" - the SKILL.md
+    frontmatter description flows through the status payload; skills
+    without SKILL.md carry an empty string."""
+    code, body = _get(server + "/api/status")
+    assert code == 200
+    data = json.loads(body)
+    assert data["skills"][0]["description"] ==         "Test fixture skill for alpha scenarios"
+    assert data["skills"][1]["description"] == ""
 
 
 def test_overview_contract(server):

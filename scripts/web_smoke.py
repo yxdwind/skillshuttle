@@ -65,6 +65,12 @@ with sync_playwright() as p:
     page.locator("#modal .close").click()
     page.wait_for_selector("#modal[hidden]", state="attached", timeout=5000)
 
+    page.locator(".skname").first.click()
+    page.wait_for_selector("#modal:not([hidden]) .skdesc", timeout=10000)
+    print("skill modal desc:", page.locator("#modal .skdesc").inner_text()[:60])
+    page.locator("#modal .close").click()
+    page.wait_for_selector("#modal[hidden]", state="attached", timeout=5000)
+
     page.locator("#headrow th.pcol").first.click()
     page.wait_for_selector("#modal:not([hidden]) table", timeout=10000)
     print("product modal cells:", page.locator("#modal table td").count())

@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from ..utils.filesystem import read_skill_metadata
 from .audit_cache import _cache_dir, analyze_skill_dir_cached
 
 API_PREFIX = "/api/"
@@ -95,6 +96,9 @@ def build_status_payload() -> dict[str, Any]:
                 "reason": r.get("reason", ""),
             })
     audit_scores: list[int] = []
+    from .sources import load_sources
+
+    sources_info = load_sources()
     for name in sorted(by_skill):
         skill_dir = CENTRAL_DIR / name
         if not skill_dir.exists():
@@ -104,6 +108,12 @@ def build_status_payload() -> dict[str, Any]:
             "score": report["score"], "grade": report["grade"],
             "verdict": report["verdict"],
         }
+        # what the skill is for (SKILL.md frontmatter description) and where
+        # it came from (the update ledger) - the matrix only shows names, and
+        # a name alone does not answer "when do I use this?"
+        by_skill[name]["description"] = read_skill_metadata(skill_dir).get(
+            "description", "")
+        by_skill[name]["source"] = sources_info.get(name, {}).get("repo_url")
         audit_scores.append(report["score"])
     audit_avg: float | None = None
     if audit_scores:
@@ -263,6 +273,10 @@ th.pcol:hover { color: #7aa7e0; }
 .sev.medium { background: #24150f; color: #f2b457; }
 .sev.low, .sev.info { background: #1a2030; color: #55627d; }
 .path { color: #6c7ba0; font-size: 12px; }
+.skname { cursor: pointer; text-decoration: underline dotted #2a3a5c; }
+.skname:hover { color: #7ee0a3; }
+.skdesc { color: #9fb0cf; margin: 4px 0 10px; font-size: 13px; }
+.skmeta { color: #6c7ba0; font-size: 12px; margin-bottom: 6px; }
 </style>
 </head>
 <body>
@@ -389,6 +403,23 @@ function productModal(short) {
   }).join("");
   openSheet(`<h2>product: ${esc(short)}</h2><table><tbody>${body}</tbody></table>`);
 }
+async function skillModal(name) {
+  const k = data.skills.find(s => s.name === name) || {products: {}};
+  let rep = {};
+  try { rep = await (await fetch("/api/audit/" + encodeURIComponent(name))).json(); } catch (e) {}
+  const linked = Object.values(k.products || {}).filter(p => p.status === "ok").length;
+  const desc = k.description || "(SKILL.md frontmatter has no description)";
+  const actions = WRITES ?
+    `<button class="rowbtn" onclick='closeSheet(); syncSkill(${JSON.stringify(name)}, false)'>sync</button>` +
+    `<button class="rowbtn danger" onclick='closeSheet(); removeSkill(${JSON.stringify(name)})'>remove</button>` : "";
+  openSheet(`<h2>skill: ${esc(name)}</h2>` +
+    `<div class="skdesc">${esc(desc)}</div>` +
+    `<div class="skmeta">audit: <span class="score ${esc((k.audit || {}).grade || "")}">${(k.audit || {}).score ?? "?"}/${(k.audit || {}).grade || "?"}</span>` +
+    ` · files: ${rep.files ?? "?"} · bytes: ${rep.total_bytes ?? "?"}` +
+    ` · linked: ${linked}/${data.products.length}` +
+    (k.source ? ` · source: <a href="${esc(k.source)}" style="color:#7aa7e0">${esc(k.source)}</a>` : ` · source: local`) + `</div>` +
+    `<div>${actions}</div>`);
+}
 $("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeSheet(); });
 
 async function fetchSettings() {
@@ -442,7 +473,8 @@ function render() {
       `title="drill down">${esc(p)}</th>`).join("") + "<th></th>";
   const q = $("#q").value.toLowerCase(), fs = $("#fstate").value;
   const rows = data.skills.filter(k => {
-    if (q && !k.name.toLowerCase().includes(q)) return false;
+    if (q && !k.name.toLowerCase().includes(q)
+        && !(k.description || "").toLowerCase().includes(q)) return false;
     if (fs && !Object.values(k.products).some(p => p.status === fs)) return false;
     return true;
   });
@@ -459,7 +491,7 @@ function render() {
                   cell.status === "—" ? "na" : cell.status;
       return `<td><span class="chip ${cls}">${esc(cell.status)}</span></td>`;
     }).join("");
-    return `<tr><td class="skill">${esc(k.name)}</td><td>${score}</td>${cells}<td>${actions}</td></tr>`;
+    return `<tr><td class="skill"><span class="skname" onclick='skillModal(${JSON.stringify(k.name)})' title="${esc(k.description || "")}">${esc(k.name)}</span></td><td>${score}</td>${cells}<td>${actions}</td></tr>`;
   }).join("");
 }
 async function fetchVersion() {
