@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## v1.4.2 (2026-12-22)
+
 ### Feat
 
 - **sync**: `remove --dry-run` prints the removal plan (product links, settings switches, central entry - link-shaped entries named as link removals) without deleting anything, matching `uninstall --dry-run`; the completion scripts (zsh/bash/fish) ship the flag
