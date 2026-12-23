@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Fix
+
+- **tests**: install/adopt test suites no longer write the real sources ledger - the 2026-12-23 pytest run silently overwrote two live entries because they patched CENTRAL_DIR but never SOURCES_FILE (now isolated per test module in test_adopt/test_core/test_matrix)
+
 ## v1.4.4 (2026-12-23)
 
 ### Feat

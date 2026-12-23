@@ -3,7 +3,22 @@
 import shutil
 from unittest.mock import patch
 
+import pytest
 from agent_skill_manager.services.sync import adopt_from_platform
+
+
+@pytest.fixture(autouse=True)
+def _isolate_ledger(tmp_path, monkeypatch):
+    """install/adopt flows call record_source - keep the real ledger safe.
+
+    Regression: the 2026-12-23 v1.4.4 pytest run overwrote two live
+    .askill-sources.json entries because these tests patched CENTRAL_DIR
+    but never SOURCES_FILE.
+    """
+    import agent_skill_manager.services.sources as sources_mod
+
+    monkeypatch.setattr(sources_mod, "SOURCES_FILE",
+                        tmp_path / ".askill-sources.json")
 
 
 class TestAdoptFromPlatform:

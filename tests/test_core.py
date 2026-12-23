@@ -14,6 +14,18 @@ from agent_skill_manager.services.sync import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _isolate_ledger(tmp_path, monkeypatch):
+    """install flows call record_source - keep the real ledger safe.
+
+    Regression: the 2026-12-23 v1.4.4 pytest run overwrote the live
+    skillshuttle ledger entry via the _install_from_url tests (CENTRAL_DIR
+    was patched, SOURCES_FILE was not).
+    """
+    import agent_skill_manager.services.sources as sources_mod
+
+    monkeypatch.setattr(sources_mod, "SOURCES_FILE",
+                        tmp_path / ".askill-sources.json")
 class TestListSkills:
     def test_empty_when_no_central_dir(self, tmp_path):
         with patch("agent_skill_manager.services.sync.CENTRAL_DIR", tmp_path / "nonexistent"):

@@ -16,9 +16,19 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from agent_skill_manager.config.products import PRODUCTS
 from agent_skill_manager.services import sync as core
 from agent_skill_manager.services.spec import product_frontmatter_issues
+
+
+@pytest.fixture(autouse=True)
+def _isolate_ledger(tmp_path, monkeypatch):
+    """adopt flows call record_source - keep the real ledger safe."""
+    import agent_skill_manager.services.sources as sources_mod
+
+    monkeypatch.setattr(sources_mod, "SOURCES_FILE",
+                        tmp_path / ".askill-sources.json")
 
 # declarative facts the docs promise (docs/product-matrix.md §1)
 EXPECTED_TOTAL = 14
