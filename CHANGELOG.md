@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - **web**: every skill answers "when do I use this?" - the SKILL.md frontmatter description flows through the status payload; skill names are hover-tooltipped and clickable into a detail modal (description, audit score, files/bytes, linked count, source repo) and the search box now matches description text too
 
+### Fix
+
+- **ci**: the Self-heal workflow reruns a stalled macOS run through REST rerun-failed-jobs with the raw HTTP status echoed into annotations (201/202 accepted) - the gh CLI path had failed invisibly in production
+
 ## v1.4.2 (2026-12-22)
 
 ### Feat
