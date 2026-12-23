@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## v1.4.4 (2026-12-23)
+
 ### Feat
 
 - **web**: the skill detail modal now shows the author and install time for every installed skill - the ledger's repo owner and installed_at for GitHub installs, the LICENSE copyright line and the filesystem birth time as offline fallbacks (no data, no row - nothing is invented)

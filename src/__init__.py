@@ -8,5 +8,5 @@ Layered package layout (mirrors MoneyPrinterTurbo's ``app/`` structure):
     utils/        cross-platform filesystem helpers + native fs-event watchers
 """
 
-__version__ = "1.4.3"
+__version__ = "1.4.4"
 __all__ = ["config", "controllers", "models", "services", "utils"]
