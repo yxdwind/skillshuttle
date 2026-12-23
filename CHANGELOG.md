@@ -11,12 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Feat
+
+- **web**: the skill detail modal now shows the author and install time for every installed skill - the ledger's repo owner and installed_at for GitHub installs, the LICENSE copyright line and the filesystem birth time as offline fallbacks (no data, no row - nothing is invented)
+
 ## v1.4.3 (2026-12-23)
 
 ### Feat
 
 - **web**: every skill answers "when do I use this?" - the SKILL.md frontmatter description flows through the status payload; skill names are hover-tooltipped and clickable into a detail modal (description, audit score, files/bytes, linked count, source repo) and the search box now matches description text too
-- **web**: the skill detail modal now shows the author and install time for every installed skill - the ledger's repo owner and installed_at for GitHub installs, the LICENSE copyright line and the filesystem birth time as offline fallbacks (no data, no row - nothing is invented)
 
 ### Fix
 
