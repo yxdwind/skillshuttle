@@ -113,7 +113,27 @@ def build_status_payload() -> dict[str, Any]:
         # a name alone does not answer "when do I use this?"
         by_skill[name]["description"] = read_skill_metadata(skill_dir).get(
             "description", "")
-        by_skill[name]["source"] = sources_info.get(name, {}).get("repo_url")
+        src_rec = sources_info.get(name, {})
+        by_skill[name]["source"] = src_rec.get("repo_url")
+        # who published it and when it landed here, straight from the ledger;
+        # local skills without a ledger entry fall back to the SKILL.md mtime
+        owner = ""
+        repo_url = src_rec.get("repo_url") or ""
+        if "github.com/" in repo_url:
+            tail = repo_url.split("github.com/", 1)[1].strip("/").split("/")
+            if tail and tail[0]:
+                owner = tail[0]
+        by_skill[name]["author"] = owner
+        installed = src_rec.get("installed_at") or ""
+        modified = ""
+        if not installed:
+            try:
+                mt = (skill_dir / "SKILL.md").stat().st_mtime
+                modified = time.strftime("%Y-%m-%d %H:%M", time.localtime(mt))
+            except OSError:
+                pass
+        by_skill[name]["installed"] = installed
+        by_skill[name]["modified"] = modified
         audit_scores.append(report["score"])
     audit_avg: float | None = None
     if audit_scores:
@@ -417,7 +437,9 @@ async function skillModal(name) {
     `<div class="skmeta">audit: <span class="score ${esc((k.audit || {}).grade || "")}">${(k.audit || {}).score ?? "?"}/${(k.audit || {}).grade || "?"}</span>` +
     ` · files: ${rep.files ?? "?"} · bytes: ${rep.total_bytes ?? "?"}` +
     ` · linked: ${linked}/${data.products.length}` +
-    (k.source ? ` · source: <a href="${esc(k.source)}" style="color:#7aa7e0">${esc(k.source)}</a>` : ` · source: local`) + `</div>` +
+    (k.source ? ` · source: <a href="${esc(k.source)}" style="color:#7aa7e0">${esc(k.source)}</a>` : ` · source: local`) +
+    (k.author ? ` · author: <a href="https://github.com/${esc(k.author)}" style="color:#7aa7e0">${esc(k.author)}</a>` : ``) +
+    (k.installed ? ` · installed: ${esc(k.installed)}` : (k.modified ? ` · modified: ${esc(k.modified)}` : ``)) + `</div>` +
     `<div>${actions}</div>`);
 }
 $("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeSheet(); });

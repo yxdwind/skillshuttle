@@ -71,6 +71,15 @@ with sync_playwright() as p:
     page.locator("#modal .close").click()
     page.wait_for_selector("#modal[hidden]", state="attached", timeout=5000)
 
+    # ledger-backed skill: author + installed rows come from the update ledger
+    page.locator('.skname[title]').filter(has_text="askill-ops").first.click()
+    page.wait_for_selector("#modal:not([hidden]) .skmeta", timeout=10000)
+    meta = page.locator("#modal .skmeta").inner_text()
+    print("ledger skill meta:", meta[:140])
+    assert "author:" in meta and "installed:" in meta, meta
+    page.locator("#modal .close").click()
+    page.wait_for_selector("#modal[hidden]", state="attached", timeout=5000)
+
     page.locator("#headrow th.pcol").first.click()
     page.wait_for_selector("#modal:not([hidden]) table", timeout=10000)
     print("product modal cells:", page.locator("#modal table td").count())

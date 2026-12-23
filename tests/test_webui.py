@@ -126,6 +126,37 @@ def test_status_payload_carries_descriptions(server):
     data = json.loads(body)
     assert data["skills"][0]["description"] ==         "Test fixture skill for alpha scenarios"
     assert data["skills"][1]["description"] == ""
+    # author/install time default to empty for skills outside the ledger;
+    # alpha has a SKILL.md so its mtime shows up as modified
+    assert data["skills"][0]["author"] == ""
+    assert data["skills"][0]["installed"] == ""
+    assert data["skills"][0]["modified"] != ""
+    assert data["skills"][1]["modified"] == ""
+
+
+def test_status_payload_author_and_install_time(server, tmp_path, monkeypatch):
+    """Author and install time come from the ledger (repo owner of the
+    source URL + installed_at); skills outside the ledger carry no author
+    and fall back to the SKILL.md mtime."""
+    from agent_skill_manager.services import sources as sources_mod
+
+    ledger = tmp_path / "sources.json"
+    ledger.write_text(json.dumps({
+        "alpha": {"repo_url": "https://github.com/octocat/skills",
+                  "sub_path": "", "branch": None, "commit": None,
+                  "installed_at": "2026-01-02T03:04:05"},
+    }), encoding="utf-8")
+    monkeypatch.setattr(sources_mod, "SOURCES_FILE", ledger)
+    code, body = _get(server + "/api/status")
+    assert code == 200
+    data = json.loads(body)
+    alpha = data["skills"][0]
+    assert alpha["author"] == "octocat"
+    assert alpha["installed"] == "2026-01-02T03:04:05"
+    assert alpha["modified"] == ""
+    beta = data["skills"][1]
+    assert beta["author"] == ""
+    assert beta["installed"] == ""
 
 
 def test_overview_contract(server):

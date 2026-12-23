@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Feat
 
 - **web**: every skill answers "when do I use this?" - the SKILL.md frontmatter description flows through the status payload; skill names are hover-tooltipped and clickable into a detail modal (description, audit score, files/bytes, linked count, source repo) and the search box now matches description text too
+- **web**: the skill detail modal now shows the author (the update ledger's source repo owner) and when the skill landed (ledger installed_at, falling back to the SKILL.md mtime for local skills)
 
 ### Fix
 
