@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import re
 import secrets
 import threading
 import time
@@ -37,6 +38,25 @@ from .audit_cache import _cache_dir, analyze_skill_dir_cached
 API_PREFIX = "/api/"
 _STATUS_TTL_S = 1.0  # cache window so concurrent frontend polls share one scan
 _LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+
+_LICENSE_COPYRIGHT = re.compile(
+    r"Copyright\s*(?:\(c\)|©)?\s*[\d\-,\u2013\s]{2,12}(.+)", re.IGNORECASE)
+
+
+def _license_author(skill_dir: Path) -> str:
+    """Best-effort author from a LICENSE copyright line (empty when none)."""
+    try:
+        for lic in sorted(skill_dir.glob("LICENSE*")):
+            m = _LICENSE_COPYRIGHT.search(lic.read_text(
+                encoding="utf-8", errors="ignore")[:500])
+            if m:
+                who = m.group(1).strip().strip("*-")
+                if who and len(who) < 60 and "http" not in who.lower():
+                    return who
+    except OSError:
+        pass
+    return ""
+
 
 
 class _StatusCache:
@@ -115,25 +135,33 @@ def build_status_payload() -> dict[str, Any]:
             "description", "")
         src_rec = sources_info.get(name, {})
         by_skill[name]["source"] = src_rec.get("repo_url")
-        # who published it and when it landed here, straight from the ledger;
-        # local skills without a ledger entry fall back to the SKILL.md mtime
-        owner = ""
+        # who published it and when it landed on this machine: the update
+        # ledger has the exact pair for GitHub installs; everything else
+        # falls back to the filesystem (SKILL.md birth time) and the
+        # LICENSE copyright line - empty stays empty, nothing is invented
+        author = ""
         repo_url = src_rec.get("repo_url") or ""
         if "github.com/" in repo_url:
             tail = repo_url.split("github.com/", 1)[1].strip("/").split("/")
             if tail and tail[0]:
-                owner = tail[0]
-        by_skill[name]["author"] = owner
+                author = tail[0]
+        if not author:
+            author = _license_author(skill_dir)
         installed = src_rec.get("installed_at") or ""
-        modified = ""
         if not installed:
             try:
-                mt = (skill_dir / "SKILL.md").stat().st_mtime
-                modified = time.strftime("%Y-%m-%d %H:%M", time.localtime(mt))
+                st = (skill_dir / "SKILL.md").stat()
             except OSError:
-                pass
+                try:
+                    st = skill_dir.stat()
+                except OSError:
+                    st = None
+            if st is not None:
+                born = getattr(st, "st_birthtime", None) or st.st_ctime
+                installed = time.strftime("%Y-%m-%d %H:%M",
+                                          time.localtime(born))
+        by_skill[name]["author"] = author
         by_skill[name]["installed"] = installed
-        by_skill[name]["modified"] = modified
         audit_scores.append(report["score"])
     audit_avg: float | None = None
     if audit_scores:
@@ -438,8 +466,8 @@ async function skillModal(name) {
     ` · files: ${rep.files ?? "?"} · bytes: ${rep.total_bytes ?? "?"}` +
     ` · linked: ${linked}/${data.products.length}` +
     (k.source ? ` · source: <a href="${esc(k.source)}" style="color:#7aa7e0">${esc(k.source)}</a>` : ` · source: local`) +
-    (k.author ? ` · author: <a href="https://github.com/${esc(k.author)}" style="color:#7aa7e0">${esc(k.author)}</a>` : ``) +
-    (k.installed ? ` · installed: ${esc(k.installed)}` : (k.modified ? ` · modified: ${esc(k.modified)}` : ``)) + `</div>` +
+    (k.author ? (k.author.includes(" ") ? ` · author: ${esc(k.author)}` : ` · author: <a href="https://github.com/${esc(k.author)}" style="color:#7aa7e0">${esc(k.author)}</a>`) : ``) +
+    (k.installed ? ` · installed: ${esc(k.installed)}` : ``) + `</div>` +
     `<div>${actions}</div>`);
 }
 $("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeSheet(); });
