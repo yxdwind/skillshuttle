@@ -58,7 +58,8 @@ with sync_playwright() as p:
         page.screenshot(path=f"{FRAMES}/f1-matrix.png")
 
     # --- P2: sorting -----------------------------------------------------
-    first_name = lambda: page.locator("#matrix tbody tr td.skill .skname").first.inner_text()
+    def first_name():
+        return page.locator("#matrix tbody tr td.skill .skname").first.inner_text()
     name_asc = first_name()
     page.locator("#headrow th.pcol").first.click()          # sort by name
     assert first_name() == name_asc, "default order is already name-asc"
@@ -70,8 +71,10 @@ with sync_playwright() as p:
     page.locator("#headrow th.pcol").first.click()          # back to name asc
 
     # --- P2: audit-grade filter ------------------------------------------
-    import json as _json, urllib.request as _u
-    payload = _json.load(_u.urlopen(BASE.split("?")[0].rstrip("/") + "/api/status", timeout=30))
+    import json as _json
+    import urllib.request as _u
+    payload = _json.load(
+        _u.urlopen(BASE.split("?")[0].rstrip("/") + "/api/status", timeout=30))
     f_count = sum(1 for s in payload["skills"] if (s.get("audit") or {}).get("grade") == "F")
     page.locator('.chipg[data-g="F"]').click()
     got = page.locator("#matrix tbody tr").count()
