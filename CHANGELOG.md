@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## v1.4.5 (2026-12-24)
+
 ### Feat
 
 - **web**: the matrix is now sortable (click the skill/score headers or the per-product sort glyph - product columns sort conflicts first), audit grades A-F are clickable filter chips, a product focus dropdown collapses the view to one product column, and every write confirmation is an in-page sheet instead of a browser dialog (remove requires typing the skill name)
