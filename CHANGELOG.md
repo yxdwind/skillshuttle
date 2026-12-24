@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Feat
 
 - **web**: the matrix is now sortable (click the skill/score headers or the per-product sort glyph - product columns sort conflicts first), audit grades A-F are clickable filter chips, a product focus dropdown collapses the view to one product column, and every write confirmation is an in-page sheet instead of a browser dialog (remove requires typing the skill name)
+- **web**: the mode badge grows an update marker when PyPI has a newer skillshuttle (checked every few hours by a daemon thread, purely informational)
+- **web**: P3 architecture pass - one shared SSE watcher thread broadcasts central-repo changes to every open tab (N tabs no longer mean N scan loops) with a 25 s keepalive, the status cache is warmed at startup so the first page load skips the cold scan, and narrow screens get a sticky skill column with compact cells
 
 ### Fix
 

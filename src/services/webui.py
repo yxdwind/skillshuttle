@@ -59,6 +59,73 @@ def _license_author(skill_dir: Path) -> str:
 
 
 
+_LATEST = {"v": "", "checked": 0.0}
+_UPDATE_POLL_S = 6 * 3600
+
+
+def _update_poller(version: str) -> None:
+    """Poll PyPI for a newer release every few hours (daemon; never blocks
+    the dashboard - the first successful check populates the badge)."""
+    from .upgrade import fetch_latest_version, is_newer
+
+    while True:
+        try:
+            info = fetch_latest_version(timeout=10.0)
+            if info and is_newer(info, version):
+                _LATEST["v"] = info
+        except Exception:
+            pass  # offline / rate-limited - the badge just stays quiet
+        time.sleep(_UPDATE_POLL_S)
+
+
+class _SSEBroadcaster:
+    """One watcher thread for every open dashboard tab (P3: N tabs used to
+    mean N scan loops against the central repo)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._clients: set[threading.Event] = set()
+        self._thread: threading.Thread | None = None
+
+    def register(self) -> threading.Event:
+        evt = threading.Event()
+        with self._lock:
+            self._clients.add(evt)
+        return evt
+
+    def unregister(self, evt: threading.Event) -> None:
+        with self._lock:
+            self._clients.discard(evt)
+
+    def broadcast(self) -> None:
+        with self._lock:
+            clients = list(self._clients)
+        for evt in clients:
+            evt.set()
+
+    def start(self) -> None:
+        if self._thread is not None:
+            return
+        self._thread = threading.Thread(target=self._loop, daemon=True,
+                                        name="sse-watcher")
+        self._thread.start()
+
+    def _loop(self) -> None:
+        from .watch import diff_snapshots, snapshot_central
+
+        prev = snapshot_central()
+        while True:
+            time.sleep(2)
+            try:
+                curr = snapshot_central()
+            except OSError:
+                continue
+            changed, deleted = diff_snapshots(prev, curr)
+            prev = curr
+            if changed or deleted:
+                self.broadcast()
+
+
 class _StatusCache:
     """One-result cache so overlapping frontend polls share a single scan."""
 
@@ -308,6 +375,12 @@ th.pcol:hover { color: #7aa7e0; }
 .chipg { cursor: pointer; border: 1px solid #2a3a5c; border-radius: 10px;
   padding: 1px 8px; margin-right: 4px; font-size: 12px; color: #9fb0cf; }
 .chipg.on { background: #2a3a5c; color: #e8eef7; }
+@media (max-width: 900px) {
+  #matrix td, #matrix th { padding: 2px 4px; font-size: 11px; }
+  #matrix td.skill, #matrix th:nth-child(1) { position: sticky; left: 0;
+    background: #0d1526; }
+}
+.badge.upd { color: #7ee0a3; }
 .cin { width: 260px; background: #10182b; color: #e8eef7; border: 1px solid #2a3a5c;
   border-radius: 6px; padding: 6px 8px; margin-bottom: 10px; display: block; }
 #switchrow { margin: 0 0 12px; font-size: 12px; color: #6c7ba0; }
@@ -633,7 +706,12 @@ async function fetchVersion() {
   $("#ver").textContent = v.version;
   WRITES = !!v.writes;
   $("#modebadge").textContent = WRITES ? "writes: token URL" : "read-only";
-  $("#modebadge").className = "badge" + (WRITES ? "" : " ro");
+  $("#modebadge").className = "badge" + (WRITES ? "" : " ro") +
+    (v.latest && v.latest !== v.version ? " upd" : "");
+  if (v.latest && v.latest !== v.version) {
+    $("#modebadge").title = "a newer skillshuttle is on PyPI";
+    $("#modebadge").textContent += " · new: " + v.latest;
+  }
   $("#syncall").hidden = !WRITES;
   if (!WRITES && !TOKEN) {
     $("#msg").textContent = "view-only: open the token URL printed at startup to enable write actions";
@@ -695,22 +773,24 @@ def make_handler(status_cache: _StatusCache, version: str, *,
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-cache")
             self.end_headers()
+            bcast = getattr(self.server, "_sse_bcast", None)
+            if bcast is None:
+                bcast = _SSEBroadcaster()
+                self.server._sse_bcast = bcast  # type: ignore[attr-defined]
+                bcast.start()
+            evt = bcast.register()
             try:
                 self.wfile.write(b"event: connected\ndata: {}\n\n")
                 self.wfile.flush()
-                from .watch import diff_snapshots, snapshot_central
-
-                prev = snapshot_central()
                 while True:
-                    time.sleep(2)
-                    curr = snapshot_central()
-                    changed, deleted = diff_snapshots(prev, curr)
-                    if changed or deleted:
-                        self.wfile.write(b"event: refresh\ndata: {}\n\n")
-                        self.wfile.flush()
-                    prev = curr
+                    evt.wait(timeout=25)  # also acts as the keepalive gap
+                    evt.clear()
+                    self.wfile.write(b": ping\n\nevent: refresh\ndata: {}\n\n")
+                    self.wfile.flush()
             except (BrokenPipeError, ConnectionAbortedError, OSError):
                 return  # client went away; ThreadingHTTPServer moves on
+            finally:
+                bcast.unregister(evt)
 
         def _host_ok(self) -> bool:
             """Loopback Host/Origin guard - DNS rebinding targets the reads.
@@ -745,7 +825,8 @@ def make_handler(status_cache: _StatusCache, version: str, *,
             elif path == "/api/overview":
                 self._json(build_overview_payload())
             elif path == "/api/version":
-                self._json({"version": version, "writes": writes_enabled})
+                self._json({"version": version, "writes": writes_enabled,
+                            "latest": _LATEST["v"]})
             elif path == "/api/stream":
                 self._stream()
             elif path == "/api/settings":
@@ -855,6 +936,12 @@ def serve(*, port: int = 0, no_browser: bool = False,
     write_token = "" if read_only else secrets.token_urlsafe(16)
     handler = make_handler(status_cache, __version__, write_token=write_token,
                            read_only=read_only)
+    # warm the cache so the first page load does not pay the cold-scan cost,
+    # and let a daemon thread watch PyPI for a newer release (the badge)
+    threading.Thread(target=lambda: status_cache.get(build_status_payload),
+                     daemon=True, name="status-warmup").start()
+    threading.Thread(target=_update_poller, args=(__version__,), daemon=True,
+                     name="update-poller").start()
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     bound = server.server_address
     if bound[0] != "127.0.0.1":
