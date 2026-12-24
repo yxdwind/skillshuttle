@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Feat
+
+- **web**: the matrix is now sortable (click the skill/score headers or the per-product sort glyph - product columns sort conflicts first), audit grades A-F are clickable filter chips, a product focus dropdown collapses the view to one product column, and every write confirmation is an in-page sheet instead of a browser dialog (remove requires typing the skill name)
+
 ### Fix
 
 - **tests**: install/adopt test suites no longer write the real sources ledger - the 2026-12-23 pytest run silently overwrote two live entries because they patched CENTRAL_DIR but never SOURCES_FILE (now isolated per test module in test_adopt/test_core/test_matrix)

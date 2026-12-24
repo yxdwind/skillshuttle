@@ -303,6 +303,13 @@ button:disabled { opacity: 0.45; cursor: wait; }
 .score { cursor: pointer; text-decoration: underline dotted #2a3a5c; }
 th.pcol { cursor: pointer; }
 th.pcol:hover { color: #7aa7e0; }
+.sortico { color: #4a5c85; padding: 0 4px; cursor: pointer; }
+.sortico:hover { color: #7aa7e0; }
+.chipg { cursor: pointer; border: 1px solid #2a3a5c; border-radius: 10px;
+  padding: 1px 8px; margin-right: 4px; font-size: 12px; color: #9fb0cf; }
+.chipg.on { background: #2a3a5c; color: #e8eef7; }
+.cin { width: 260px; background: #10182b; color: #e8eef7; border: 1px solid #2a3a5c;
+  border-radius: 6px; padding: 6px 8px; margin-bottom: 10px; display: block; }
 #switchrow { margin: 0 0 12px; font-size: 12px; color: #6c7ba0; }
 #switchrow .sw { margin-right: 8px; }
 .modal { position: fixed; inset: 0; background: rgba(4,8,18,0.72);
@@ -345,6 +352,8 @@ th.pcol:hover { color: #7aa7e0; }
       <option value="conflict">conflict</option>
       <option value="missing">missing</option>
     </select>
+    <span id="gradebox"></span>
+    <select id="ffocus"><option value="">all products</option></select>
     <button id="syncall" hidden>Sync all</button>
     <span id="msg"></span>
     <span id="pollstate"></span>
@@ -358,6 +367,10 @@ th.pcol:hover { color: #7aa7e0; }
 const TOKEN = new URLSearchParams(location.search).get("token") || "";
 let WRITES = false;
 let data = null;
+let sortKey = null;       // null | "name" | "score" | <product short>
+let sortDir = 1;          // 1 asc-ish, -1 reversed
+let focusedProduct = "";  // "" = show every product column
+let gradeFilter = new Set();  // audit grades to show; empty = all
 let switches = [];
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -376,7 +389,9 @@ function busy(on) {
 async function syncAll(force) {
   const what = force ? "Sync ALL skills, OVERWRITING conflicting copies (each old copy is backed up first)?" :
     "Sync ALL skills to every product?";
-  if (!confirm(what)) return;
+  confirmSheet(esc(what), { onOk: () => doSyncAll(force) });
+}
+async function doSyncAll(force) {
   busy(true); msg("syncing…");
   try {
     const r = await api("/api/sync", {skill: null, confirm: "all", force: !!force});
@@ -387,7 +402,9 @@ async function syncAll(force) {
 async function syncSkill(name, force) {
   const what = force ? `OVERWRITE conflicting copies of ${name} with the central version (old copies backed up first)?` :
     `Sync ${name} to all products?`;
-  if (!confirm(what)) return;
+  confirmSheet(esc(what), { onOk: () => doSyncSkill(name, force) });
+}
+async function doSyncSkill(name, force) {
   busy(true); msg("syncing " + name + "…");
   try {
     const r = await api("/api/sync", {skill: name, confirm: name, force: !!force});
@@ -396,7 +413,10 @@ async function syncSkill(name, force) {
   } finally { busy(false); refresh().catch(() => {}); }
 }
 async function adoptOne(product, skill) {
-  if (!confirm(`Adopt the product-side copy of ${skill} (${product}) into the central repo, then sync everywhere?`)) return;
+  confirmSheet(esc(`Adopt the product-side copy of ${skill} (${product}) into the central repo, then sync everywhere?`),
+    { onOk: () => doAdoptOne(product, skill) });
+}
+async function doAdoptOne(product, skill) {
   busy(true); msg("adopting…");
   try {
     const r = await api("/api/adopt", {product: product, skill: skill});
@@ -404,8 +424,11 @@ async function adoptOne(product, skill) {
   } finally { busy(false); refresh().catch(() => {}); }
 }
 async function removeSkill(name) {
-  if (!confirm(`REMOVE ${name} from the central repo and ALL products? Links are deleted and the central copy is gone - this cannot be undone.`)) return;
-  if (!confirm("Really remove " + name + "? (second confirmation)")) return;
+  confirmSheet(esc(`REMOVE ${name} from the central repo and ALL products? Links are deleted and the central copy is gone - this cannot be undone.`),
+    { title: "remove skill", danger: true, okText: "remove",
+      requireText: name, onOk: () => doRemoveSkill(name) });
+}
+async function doRemoveSkill(name) {
   busy(true); msg("removing " + name + "…");
   try {
     const r = await api("/api/remove", {skill: name, confirm: name});
@@ -470,6 +493,19 @@ async function skillModal(name) {
     (k.installed ? ` · installed: ${esc(k.installed)}` : ``) + `</div>` +
     `<div>${actions}</div>`);
 }
+function confirmSheet(msgHtml, opts) {
+  openSheet(`<h2>${opts.title || "confirm"}</h2>` +
+    `<div class="skdesc">${msgHtml}</div>` +
+    (opts.requireText ?
+      `<input id="cinput" class="cin" placeholder="type ${esc(opts.requireText)} to confirm" autocomplete="off" spellcheck="false">` : "") +
+    `<button class="rowbtn" onclick="closeSheet()">cancel</button>` +
+    `<button id="cbtn" class="rowbtn ${opts.danger ? "danger" : ""}" disabled>${opts.okText || "confirm"}</button>`);
+  if (opts.requireText) {
+    $("#cinput").addEventListener("input", e =>
+      { $("#cbtn").disabled = e.target.value !== opts.requireText; });
+  } else { $("#cbtn").disabled = false; }
+  $("#cbtn").onclick = () => { closeSheet(); opts.onOk(); };
+}
 $("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeSheet(); });
 
 async function fetchSettings() {
@@ -484,11 +520,37 @@ async function fetchSettings() {
       return `<button class="rowbtn sw" onclick='productModal(${JSON.stringify(s.short)})'>${label}</button>`;
     }).join("") : "";
 }
+function wireToolbar() {
+  const gb = $("#gradebox");
+  if (!gb.dataset.wired) {
+    gb.innerHTML = ["A", "B", "C", "D", "F"].map(g =>
+      `<span class="chipg" data-g="${g}" onclick='toggleGrade(${JSON.stringify(g)})'>${g}</span>`).join("");
+    gb.dataset.wired = "1";
+  }
+  const ff = $("#ffocus");
+  const want = ["", ...data.products];
+  const cur = [...ff.options].map(o => o.value).join(",");
+  if (cur !== want.join(",")) {
+    ff.innerHTML = want.map(v =>
+      `<option value="${esc(v)}">${v ? esc(v) : "all products"}</option>`).join("");
+    ff.value = focusedProduct;
+  }
+}
+function setSort(k) { if (sortKey === k) { sortDir = -sortDir; } else { sortKey = k; sortDir = 1; } render(); }
+function toggleGrade(g) {
+  if (gradeFilter.has(g)) { gradeFilter.delete(g); } else { gradeFilter.add(g); }
+  document.querySelectorAll("#gradebox .chipg").forEach(el =>
+    el.classList.toggle("on", gradeFilter.has(el.dataset.g)));
+  render();
+}
+$("#ffocus").addEventListener("change", e =>
+  { focusedProduct = e.target.value; render(); });
 async function refresh() {
   $("#pollstate").textContent = "refreshing…";
   const t0 = performance.now();
   const r = await fetch("/api/status");
   data = await r.json();
+  wireToolbar();
   render();
   await fetchSettings().catch(() => {});
   $("#pollstate").textContent = "";
@@ -517,16 +579,37 @@ function render() {
         return `&nbsp;• ${esc(c.product)}/${esc(c.skill)} ${actions}`;
       }).join("<br>");
   } else { box.hidden = true; }
-  $("#headrow").innerHTML = "<th>skill</th><th>score</th>" +
-    data.products.map(p =>
+  const shown = focusedProduct ? [focusedProduct] : data.products;
+  const arrow = k => sortKey === k ? (sortDir === 1 ? " ▲" : " ▼") : "";
+  $("#headrow").innerHTML =
+    `<th class="pcol" onclick='setSort("name")'>skill${arrow("name")}</th>` +
+    `<th class="pcol" onclick='setSort("score")'>score${arrow("score")}</th>` +
+    shown.map(p =>
       `<th class="pcol" onclick='productModal(${JSON.stringify(p)})' ` +
-      `title="drill down">${esc(p)}</th>`).join("") + "<th></th>";
+      `title="drill down"><span class="sortico" ` +
+      `onclick='event.stopPropagation(); setSort(${JSON.stringify(p)})'>⇅</span>` +
+      `${esc(p)}${arrow(p)}</th>`).join("") + "<th></th>";
   const q = $("#q").value.toLowerCase(), fs = $("#fstate").value;
   const rows = data.skills.filter(k => {
     if (q && !k.name.toLowerCase().includes(q)
         && !(k.description || "").toLowerCase().includes(q)) return false;
     if (fs && !Object.values(k.products).some(p => p.status === fs)) return false;
+    if (gradeFilter.size && (!k.audit || !gradeFilter.has(k.audit.grade))) return false;
     return true;
+  });
+  const rank = st => st === "conflict" ? 0 : st === "missing" ? 1 :
+                     st === "ok" ? 2 : 3;
+  rows.sort((a, b) => {
+    if (!sortKey) return a.name < b.name ? -1 : 1;
+    let va, vb;
+    if (sortKey === "name") { va = a.name; vb = b.name; }
+    else if (sortKey === "score") {
+      va = (a.audit || {}).score ?? -1; vb = (b.audit || {}).score ?? -1;
+    } else {
+      va = rank((a.products[sortKey] || {}).status);
+      vb = rank((b.products[sortKey] || {}).status);
+    }
+    return (va < vb ? -1 : va > vb ? 1 : 0) * sortDir;
   });
   const tb = $("#matrix tbody");
   tb.innerHTML = rows.map(k => {
@@ -535,7 +618,7 @@ function render() {
     const actions = WRITES ?
       `<button class="rowbtn" onclick='syncSkill(${JSON.stringify(k.name)}, false)'>sync</button>` +
       `<button class="rowbtn danger" onclick='removeSkill(${JSON.stringify(k.name)})'>remove</button>` : "";
-    const cells = data.products.map(p => {
+    const cells = shown.map(p => {
       const cell = k.products[p] || { status: "—" };
       const cls = cell.status === "ok" ? "ok " + (cell.method || "") :
                   cell.status === "—" ? "na" : cell.status;

@@ -57,6 +57,50 @@ with sync_playwright() as p:
         Path(FRAMES).mkdir(parents=True, exist_ok=True)
         page.screenshot(path=f"{FRAMES}/f1-matrix.png")
 
+    # --- P2: sorting -----------------------------------------------------
+    first_name = lambda: page.locator("#matrix tbody tr td.skill .skname").first.inner_text()
+    name_asc = first_name()
+    page.locator("#headrow th.pcol").first.click()          # sort by name
+    assert first_name() == name_asc, "default order is already name-asc"
+    page.locator("#headrow th.pcol").first.click()          # flip to desc
+    assert first_name() != name_asc, "name sort flipped the first row"
+    page.locator("#headrow th.pcol").nth(1).click()         # sort by score
+    top_score = page.locator("#matrix tbody .score").first.inner_text()
+    print("score sort top:", top_score)
+    page.locator("#headrow th.pcol").first.click()          # back to name asc
+
+    # --- P2: audit-grade filter ------------------------------------------
+    import json as _json, urllib.request as _u
+    payload = _json.load(_u.urlopen(BASE.split("?")[0].rstrip("/") + "/api/status", timeout=30))
+    f_count = sum(1 for s in payload["skills"] if (s.get("audit") or {}).get("grade") == "F")
+    page.locator('.chipg[data-g="F"]').click()
+    got = page.locator("#matrix tbody tr").count()
+    print(f"grade F filter: {got} rows (expected {f_count})")
+    assert got == f_count, "grade filter must match the payload"
+    page.locator('.chipg[data-g="F"]').click()              # clear
+    assert page.locator("#matrix tbody tr").count() > f_count
+
+    # --- P2: single-product focus ----------------------------------------
+    page.locator("#ffocus").select_option(index=1)
+    assert page.locator("#headrow th.pcol").count() == 3, "focus hides other product columns"
+    page.locator("#ffocus").select_option(index=0)          # all products again
+
+    # --- P2: in-page confirmation sheet -----------------------------------
+    danger_row = page.locator("#matrix tbody tr").filter(
+        has=page.locator(".rowbtn.danger")).first
+    if danger_row.count():
+        skill_name = danger_row.locator(".skname").inner_text()
+        danger_row.locator(".rowbtn.danger").click()
+        page.wait_for_selector("#modal:not([hidden]) #cbtn", timeout=10000)
+        assert page.locator("#cbtn").is_disabled(), "remove confirm must start disabled"
+        page.locator("#cinput").fill(skill_name)
+        assert page.locator("#cbtn").is_enabled(), "typing the name enables confirm"
+        page.locator("#modal .rowbtn", has_text="cancel").click()
+        page.wait_for_selector("#modal[hidden]", state="attached", timeout=5000)
+        print("in-page confirm sheet: ok (cancelled, nothing removed)")
+    else:
+        print("in-page confirm sheet: skipped (read-only view)")
+
     page.locator("#matrix .score").first.click()
     page.wait_for_selector("#modal:not([hidden]) .finding", timeout=10000)
     print("audit modal findings:", page.locator("#modal .finding").count())
@@ -80,7 +124,7 @@ with sync_playwright() as p:
     page.locator("#modal .close").click()
     page.wait_for_selector("#modal[hidden]", state="attached", timeout=5000)
 
-    page.locator("#headrow th.pcol").first.click()
+    page.locator("#headrow th.pcol").nth(2).click()
     page.wait_for_selector("#modal:not([hidden]) table", timeout=10000)
     print("product modal cells:", page.locator("#modal table td").count())
     if FRAMES:
