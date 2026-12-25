@@ -12,6 +12,20 @@ name: Native binaries
 on:
   release:
     types: [published]
+  # Manual retry for a single platform/tag when the hosted macOS runner pool
+  # kills a queued job before it executes (self-heal only reruns attempt 1).
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach binaries to (e.g. v1.4.5)"
+        required: true
+        type: string
+      platform:
+        description: "Which platform to build"
+        required: false
+        default: all
+        type: choice
+        options: [all, macos, linux, windows]
 
 permissions:
   contents: write
@@ -19,16 +33,27 @@ permissions:
 jobs:
   build:
     name: Native binary (${{ matrix.os }})
+    if: >-
+      github.event_name == 'release' ||
+      inputs.platform == 'all' ||
+      inputs.platform == matrix.plat
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: windows-latest, plat: windows, ext: .exe }
-          - { os: macos-latest, plat: macos, ext: "" }
+          # macos-latest (macos-15) repeatedly left jobs queued until the
+          # platform cancelled them with zero steps executed; macos-14 is a
+          # separate arm64 runner pool for the same binary architecture.
+          - { os: macos-14, plat: macos, ext: "" }
           - { os: ubuntu-latest, plat: linux, ext: "" }
     runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
       - name: Set up Python 3.13
         uses: actions/setup-python@v7
@@ -43,7 +68,7 @@ jobs:
       - name: Build the single-file binary
         shell: bash
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${TAG#v}"
           pyinstaller --onefile --clean --noconfirm \
             --name "skillshuttle-${VERSION}-${{ matrix.plat }}" \
             --distpath dist --workpath build/pyi-work --specpath build/pyi-spec \
@@ -55,7 +80,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          gh release upload "$GITHUB_REF_NAME" \
+          VERSION="${TAG#v}"
+          gh release upload "$TAG" \
             "dist/skillshuttle-${VERSION}-${{ matrix.plat }}${{ matrix.ext }}" \
             --clobber --repo "$GITHUB_REPOSITORY"
