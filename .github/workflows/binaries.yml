@@ -20,12 +20,6 @@ on:
         description: "Release tag to attach binaries to (e.g. v1.4.5)"
         required: true
         type: string
-      platform:
-        description: "Which platform to build"
-        required: false
-        default: all
-        type: choice
-        options: [all, macos, linux, windows]
 
 permissions:
   contents: write
@@ -33,10 +27,6 @@ permissions:
 jobs:
   build:
     name: Native binary (${{ matrix.os }})
-    if: >-
-      github.event_name == 'release' ||
-      inputs.platform == 'all' ||
-      inputs.platform == matrix.plat
     strategy:
       fail-fast: false
       matrix:
