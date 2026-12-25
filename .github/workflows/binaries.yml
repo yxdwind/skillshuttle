@@ -12,7 +12,7 @@ name: Native binaries
 on:
   release:
     types: [published]
-  # Manual retry for a single platform/tag when the hosted macOS runner pool
+  # Manual rebuild for an existing tag when the hosted macOS runner pool
   # kills a queued job before it executes (self-heal only reruns attempt 1).
   workflow_dispatch:
     inputs:
@@ -32,10 +32,7 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, plat: windows, ext: .exe }
-          # macos-latest (macos-15) repeatedly left jobs queued until the
-          # platform cancelled them with zero steps executed; macos-14 is a
-          # separate arm64 runner pool for the same binary architecture.
-          - { os: macos-14, plat: macos, ext: "" }
+          - { os: macos-latest, plat: macos, ext: "" }
           - { os: ubuntu-latest, plat: linux, ext: "" }
     runs-on: ${{ matrix.os }}
     env:
