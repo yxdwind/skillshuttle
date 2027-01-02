@@ -11,6 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## v1.5.0 (2027-01-02)
+
+### Fix
+
+- **ci**: remove matrix reference from job-level if in binaries.yml
+
+### Docs
+
+- **metrics**: record the v1.4.5 macOS binary completion
+- **metrics**: record v1.4.3-v1.4.5 rows and the 12-24 snapshot
+
 ## v1.4.5 (2026-12-24)
 
 ### Feat
